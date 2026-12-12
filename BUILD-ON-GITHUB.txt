@@ -1,0 +1,13 @@
+ARTEMLINK STUDIO — remote Windows build (Node.js 26)
+
+This archive contains source code and a GitHub Actions workflow. It is NOT a compiled EXE.
+
+To produce the installer without installing Node.js or npm on your PC:
+1. Create a new GitHub repository (Private is recommended).
+2. Upload the contents of this archive, preserving the .github folder and the artemlink-studio-desktop folder.
+3. Open the repository's Actions tab.
+4. Select "Build ARTEMLINK STUDIO for Windows" and click "Run workflow" (or wait for the push build).
+5. When the run completes successfully, open the run and download the artifact named
+   ARTEMLINK-STUDIO-Windows-x64. It contains the Setup.exe installer.
+
+The workflow builds on a Windows GitHub-hosted runner with Node.js 26.15.0.
