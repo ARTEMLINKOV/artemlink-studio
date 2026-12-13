@@ -69,6 +69,11 @@ export default function Home() {
   const [ownerPassword, setOwnerPassword] = useState("");
   const [ownerError, setOwnerError] = useState("");
   const [ownerBusy, setOwnerBusy] = useState(false);
+  const [currentOwnerPassword, setCurrentOwnerPassword] = useState("");
+  const [newOwnerPassword, setNewOwnerPassword] = useState("");
+  const [confirmOwnerPassword, setConfirmOwnerPassword] = useState("");
+  const [passwordChangeMessage, setPasswordChangeMessage] = useState("");
+  const [passwordChangeBusy, setPasswordChangeBusy] = useState(false);
   const [uploadDestination, setUploadDestination] = useState("");
   const [destinationMessage, setDestinationMessage] = useState("");
   const [serverSettings, setServerSettings] = useState<{memoryMb:number;cpuMode:"eco"|"balanced"|"performance"}>({memoryMb:1536,cpuMode:"balanced"});
@@ -205,6 +210,36 @@ export default function Home() {
   async function ownerLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setOwnerAuthenticated(false); setOrders([]); setSection("home");
+  }
+
+  async function changeOwnerPassword() {
+    setPasswordChangeMessage("");
+    if (newOwnerPassword.length < 12 || newOwnerPassword !== confirmOwnerPassword) {
+      setPasswordChangeMessage("Новый пароль должен быть не короче 12 символов, а подтверждение должно совпадать.");
+      return;
+    }
+    setPasswordChangeBusy(true);
+    try {
+      const response = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: currentOwnerPassword,
+          newPassword: newOwnerPassword,
+          confirmPassword: confirmOwnerPassword
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось изменить пароль.");
+      setCurrentOwnerPassword("");
+      setNewOwnerPassword("");
+      setConfirmOwnerPassword("");
+      setPasswordChangeMessage("Пароль изменён. Все остальные сессии владельца завершены.");
+    } catch (error) {
+      setPasswordChangeMessage(error instanceof Error ? error.message : "Ошибка смены пароля.");
+    } finally {
+      setPasswordChangeBusy(false);
+    }
   }
 
   useEffect(() => { if (section === "owner" && ownerAuthenticated) { loadOrders(); loadUploadDestination(); loadServerSettings(); loadSupportThreads(); fetch("/api/admin/portfolio").then(r=>r.json()).then(d=>setSamples(d.samples||[])).catch(()=>{}); } }, [section, ownerAuthenticated]);
@@ -356,6 +391,15 @@ export default function Home() {
         </div> : <>
           <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент ↗</button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
           <div className="admin-card storage-settings"><span>ПАПКА ДЛЯ ИСХОДНИКОВ И ВЕРСИЙ</span><p className="storage-path">{uploadDestination || "Пока используется папка данных приложения по умолчанию."}</p><button className="outline-btn" onClick={chooseUploadDestination}>Выбрать папку на компьютере ↗</button><small>Клиенты не видят этот путь и не могут его менять. Настройка действует для новых загрузок.</small>{destinationMessage && <p className="notice">{destinationMessage}</p>}</div>
+           <div className="admin-card storage-settings">
+             <span>БЕЗОПАСНОСТЬ АККАУНТА ВЛАДЕЛЬЦА</span>
+             <p className="muted">Смена пароля завершает все остальные активные сессии владельца. Используй уникальный пароль, который не применяешь на других сайтах.</p>
+             <label className="admin-password">ТЕКУЩИЙ ПАРОЛЬ<input type="password" autoComplete="current-password" value={currentOwnerPassword} onChange={e=>setCurrentOwnerPassword(e.target.value)} /></label>
+             <label className="admin-password">НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={newOwnerPassword} onChange={e=>setNewOwnerPassword(e.target.value)} placeholder="Не менее 12 символов" /></label>
+             <label className="admin-password">ПОВТОРИ НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={confirmOwnerPassword} onChange={e=>setConfirmOwnerPassword(e.target.value)} /></label>
+             <button className="outline-btn" disabled={passwordChangeBusy || !currentOwnerPassword || newOwnerPassword.length < 12 || newOwnerPassword !== confirmOwnerPassword} onClick={changeOwnerPassword}>{passwordChangeBusy ? "Изменяю…" : "Изменить пароль и завершить остальные сессии"}</button>
+             {passwordChangeMessage && <p className="notice">{passwordChangeMessage}</p>}
+           </div>
           {isDesktopApp && <div className="admin-card server-settings-card">
             <div className="server-settings-head"><div><span>РЕСУРСЫ ЛОКАЛЬНОГО СЕРВЕРА</span><p className="server-state"><i className={serverStatus.running ? "status-dot online" : "status-dot"}/>{serverStatus.running ? `Работает · PID ${serverStatus.pid ?? "—"}` : "Остановлен"}</p></div><button className="outline-btn" onClick={loadServerSettings}>Обновить</button></div>
             <div className="server-settings-grid">
