@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
   const email = typeof body?.email === 'string' ? body.email.trim().slice(0, 200) : '';
   const message = typeof body?.body === 'string' ? body.body.trim().slice(0, 3000) : '';
-  if (name.length < 2 || !/^\\S+@\\S+\\.\\S+$/.test(email) || message.length < 5) {
+  if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || message.length < 5) {
     return NextResponse.json({ error: 'Укажи имя, e-mail и сообщение.' }, { status: 400 });
   }
 
