@@ -286,7 +286,7 @@ export default function Home() {
       return;
     }
     const uploadTotal = uploadFiles.reduce((sum, file) => sum + file.size, 0);
-    const allowedUpload = /\\.(wav|mp3|flac|aiff?|zip|rar|7z)$/i;
+    const allowedUpload = /\.(wav|mp3|flac|aiff?|zip|rar|7z)$/i;
     if (uploadFiles.length > 10 || uploadTotal > 200 * 1024 * 1024 || uploadFiles.some(file => file.size > 200 * 1024 * 1024 || !allowedUpload.test(file.name))) {
       setNotice("Можно загрузить до 10 файлов, не более 200 МБ суммарно. Поддерживаются WAV, MP3, FLAC, AIFF и архивы ZIP/RAR/7Z.");
       return;
