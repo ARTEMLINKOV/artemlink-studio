@@ -30,3 +30,6 @@ build-tools/node.exe
 *.keystore
 .npmrc
 !.npmrc.example
+
+# Generated TypeScript build metadata
+*.tsbuildinfo
