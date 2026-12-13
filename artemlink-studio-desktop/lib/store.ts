@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 
 export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён';
@@ -10,7 +9,6 @@ export type ProjectVersion = { id: string; orderId: string; label: string; origi
 export type Order = { id: string; name: string; email: string; country: string; service: string; track: string; brief: string; status: OrderStatus; createdAt: string; uploadToken: string; userId?: string | null; paymentStatus?: 'Ожидает оплаты' | 'Оплачен' | 'Возврат'; price?: string; dueDate?: string };
 type Owner = { salt: string; passwordHash: string; createdAt: string };
 
-const require = createRequire(path.join(process.cwd(), 'package.json'));
 const dataDir = process.env.ARTEMLINK_DATA_DIR || path.join(process.cwd(), '.artemlink-data');
 const dbFile = path.join(dataDir, 'studio.sqlite');
 let dbPromise: Promise<Database> | null = null;
@@ -18,7 +16,7 @@ let dbPromise: Promise<Database> | null = null;
 async function getDb(): Promise<Database> {
   if (!dbPromise) dbPromise = (async () => {
     fs.mkdirSync(dataDir, { recursive: true });
-    const wasm = process.env.ARTEMLINK_SQL_WASM || require.resolve('sql.js/dist/sql-wasm.wasm');
+    const wasm = process.env.ARTEMLINK_SQL_WASM || path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
     const SQL: SqlJsStatic = await initSqlJs({ locateFile: () => wasm });
     const db = fs.existsSync(dbFile) ? new SQL.Database(new Uint8Array(fs.readFileSync(dbFile))) : new SQL.Database();
     db.run(`
