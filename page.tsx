@@ -1,0 +1,393 @@
+ "use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Country = "Беларусь" | "Россия" | "Украина" | "Казахстан" | "Другая страна";
+type Sample = { id: string; title: string; artist: string; genre: string; description?: string; hasOriginal?: boolean; hasMixed?: boolean; active?: number };
+type ChatMessage = {id:string;senderRole:string;senderName:string;body:string;createdAt:string};
+
+
+function SocialGlyph({platform}:{platform:string}) {
+  const p=platform.toLowerCase();
+  if(p.includes("telegram")||p.includes("телеграм")) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 17-7-4 17-5-5-3 3v-6l9-7-11 5-3-1Z"/></svg>;
+  if(p.includes("instagram")||p.includes("инст")) return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" className="fill-dot"/></svg>;
+  if(p.includes("youtube")||p.includes("ютуб")) return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>;
+  if(p.includes("tiktok")||p.includes("тикток")) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11a4 4 0 1 1-4-4M14 3c1 3 3 5 6 5"/></svg>;
+  if(p.includes("vk")||p.includes("вконтакте")) return <svg viewBox="0 0 24 24" aria-hidden="true"><text x="3" y="16" fontSize="11" fontWeight="800" stroke="none" fill="currentColor">VK</text></svg>;
+  if(p.includes("spotify")) return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6.5 9c4-1.3 7.9-.8 11 1M7.5 12c3.1-1 6.5-.5 9.2.9M8.5 15c2.4-.7 4.7-.3 6.7.7"/></svg>;
+  if(p.includes("soundcloud")) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v4M6 11v7M9 9v9M12 7v11h7a3 3 0 0 0 0-6 5 5 0 0 0-7-5Z"/></svg>;
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>;
+}
+
+export default function Home() {
+  const [country, setCountry] = useState<Country>("Беларусь");
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [section, setSection] = useState<"home" | "client" | "owner">("home");
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [customer, setCustomer] = useState<{id:string;name:string;email:string}|null>(null);
+  const [customerMode, setCustomerMode] = useState<"login"|"register">("register");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPassword, setCustomerPassword] = useState("");
+  const [customerError, setCustomerError] = useState("");
+  const [customerBusy, setCustomerBusy] = useState(false);
+  const [customerOrders, setCustomerOrders] = useState<any[]>([]);
+  const [portfolioDraft, setPortfolioDraft] = useState({title:"",artist:"ARTEMLINK",genre:"Hip-hop / Rap",description:""});
+  const [portfolioOriginal, setPortfolioOriginal] = useState<File|null>(null);
+  const [portfolioMixed, setPortfolioMixed] = useState<File|null>(null);
+  const [portfolioReplaceFiles, setPortfolioReplaceFiles] = useState<Record<string,{original?:File|null;mixed?:File|null}>>({});
+  const [socialLinks, setSocialLinks] = useState<Array<{id:string;platform:string;url:string}>>([]);
+  const [socialDraft, setSocialDraft] = useState({platform:"Telegram",url:""});
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportName, setSupportName] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
+  const [supportBody, setSupportBody] = useState("");
+  const [supportThreadId, setSupportThreadId] = useState("");
+  const [supportMessages, setSupportMessages] = useState<ChatMessage[]>([]);
+  const [supportReply, setSupportReply] = useState("");
+  const [supportThreads, setSupportThreads] = useState<any[]>([]);
+  const [selectedSupportThread, setSelectedSupportThread] = useState("");
+  const [orderChatId, setOrderChatId] = useState("");
+  const [orderMessages, setOrderMessages] = useState<ChatMessage[]>([]);
+  const [orderReply, setOrderReply] = useState("");
+  const [contractDrafts, setContractDrafts] = useState<Record<string,{price:string;currency:string;dueDate:string;scope:string;revisions:string}>>({});
+  const [viewContract, setViewContract] = useState<any>(null);
+  const [contractOrderId, setContractOrderId] = useState("");
+  const [service, setService] = useState("Сведение + мастеринг");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [track, setTrack] = useState("");
+  const [brief, setBrief] = useState("");
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [notice, setNotice] = useState("");
+  const [contractOpen, setContractOpen] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [isDesktopApp, setIsDesktopApp] = useState(false);
+  const [ownerPreview, setOwnerPreview] = useState(false);
+  const [ownerAuthenticated, setOwnerAuthenticated] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [ownerError, setOwnerError] = useState("");
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [uploadDestination, setUploadDestination] = useState("");
+  const [destinationMessage, setDestinationMessage] = useState("");
+  const [serverSettings, setServerSettings] = useState<{memoryMb:number;cpuMode:"eco"|"balanced"|"performance"}>({memoryMb:1536,cpuMode:"balanced"});
+  const [serverStatus, setServerStatus] = useState<{running:boolean;pid:number|null;memoryMb:number;cpuMode:string}>({running:false,pid:null,memoryMb:1536,cpuMode:"balanced"});
+  const [serverSettingsMessage, setServerSettingsMessage] = useState("");
+  const [serverSettingsBusy, setServerSettingsBusy] = useState(false);
+  const [versionLabels, setVersionLabels] = useState<Record<string,string>>({});
+  const [versionFiles, setVersionFiles] = useState<Record<string,File | null>>({});
+  const [versionBusy, setVersionBusy] = useState<string>("");
+  const [orders, setOrders] = useState<Array<{id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;files?:Array<{id:string;originalName:string;size:number;mimeType:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>}>>([]);
+
+  useEffect(() => {
+    setIsDesktopApp(typeof window !== "undefined" && "artemlinkDesktop" in window);
+    fetch("/api/auth/me").then(r => r.json()).then(data => {
+      setOwnerAuthenticated(Boolean(data.authenticated));
+      setSetupRequired(Boolean(data.setupRequired));
+    }).catch(() => {});
+    fetch("/api/customer/me").then(r=>r.json()).then(data=>{if(data.customer){setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);}}).catch(()=>{});
+    fetch("/api/portfolio").then(r=>r.json()).then(data=>setSamples(data.samples||[])).catch(()=>{});
+    fetch("/api/socials").then(r=>r.json()).then(data=>setSocialLinks(data.links||[])).catch(()=>{});
+    try { const saved=localStorage.getItem("artemlink_support_thread"); if(saved) loadSupportMessages(saved); } catch {}
+  }, []);
+
+  async function ownerAuth() {
+    setOwnerBusy(true); setOwnerError("");
+    try {
+      const response = await fetch(setupRequired ? "/api/auth/setup" : "/api/auth/login", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: ownerPassword })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось выполнить вход.");
+      if (setupRequired) {
+        const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: ownerPassword }) });
+        const loginData = await login.json();
+        if (!login.ok) throw new Error(loginData.error || "Пароль создан, но войти не удалось.");
+        setSetupRequired(false);
+      }
+      setOwnerAuthenticated(true); setOwnerPassword("");
+      await loadOrders();
+    } catch (error) { setOwnerError(error instanceof Error ? error.message : "Ошибка авторизации."); }
+    finally { setOwnerBusy(false); }
+  }
+
+  async function loadOrders() {
+    const response = await fetch("/api/orders");
+    if (response.ok) { const data = await response.json(); setOrders(data.orders || []); }
+  }
+
+  async function customerAuth() {
+    setCustomerBusy(true); setCustomerError("");
+    try {
+      const response=await fetch(customerMode==="register"?"/api/customer/register":"/api/customer/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:customerName,email:customerEmail,password:customerPassword})});
+      const data=await response.json(); if(!response.ok)throw new Error(data.error||"Не удалось войти.");
+      setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);setCustomerPassword("");await loadCustomerOrders();
+    } catch(e){setCustomerError(e instanceof Error?e.message:"Ошибка входа.");} finally{setCustomerBusy(false);}
+  }
+  async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setOrderChatId("");}
+  async function loadCustomerOrders(){const r=await fetch("/api/customer/orders");if(r.ok){const d=await r.json();setCustomerOrders(d.orders||[]);}}
+  async function loadOrderChat(id:string){const r=await fetch(`/api/orders/${id}/chat`);const d=await r.json();if(r.ok){setOrderChatId(id);setOrderMessages(d.messages||[]);}else setNotice(d.error||"Чат недоступен.");}
+  async function sendOrderMessage(){if(!orderChatId||!orderReply.trim())return;const r=await fetch(`/api/orders/${orderChatId}/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:orderReply})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось отправить сообщение.");return;}setOrderReply("");await loadOrderChat(orderChatId);}
+  async function loadSupportMessages(id:string){const r=await fetch(`/api/support/${id}`);const d=await r.json();if(r.ok){setSupportThreadId(id);setSupportMessages(d.messages||[]);}else {setSupportThreadId("");try{localStorage.removeItem("artemlink_support_thread");}catch{}setNotice(d.error||"Не удалось открыть обращение.");}}
+  async function submitSupport(){const r=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:supportName,email:supportEmail,body:supportBody})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось отправить обращение.");return;}try{localStorage.setItem("artemlink_support_thread",d.threadId);}catch{}setSupportBody("");await loadSupportMessages(d.threadId);}
+  async function sendSupportReply(){if(!supportThreadId||!supportReply.trim())return;const r=await fetch(`/api/support/${supportThreadId}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:supportReply})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось отправить сообщение.");return;}setSupportReply("");await loadSupportMessages(supportThreadId);}
+  async function loadSupportThreads(){const r=await fetch("/api/support");if(r.ok){const d=await r.json();setSupportThreads(d.threads||[]);}}
+  async function loadAdminSupport(id:string){const r=await fetch(`/api/support/${id}`);const d=await r.json();if(r.ok){setSelectedSupportThread(id);setSupportMessages(d.messages||[]);}}
+  async function sendAdminSupportReply(){if(!selectedSupportThread||!supportReply.trim())return;const r=await fetch(`/api/support/${selectedSupportThread}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:supportReply})});if(r.ok){setSupportReply("");await loadAdminSupport(selectedSupportThread);}}
+  async function addPortfolio(){if(!portfolioDraft.title.trim()||!portfolioDraft.genre.trim()||(!portfolioOriginal&&!portfolioMixed)){setOwnerError("Укажи название, жанр и хотя бы один аудиофайл.");return;}const f=new FormData();Object.entries(portfolioDraft).forEach(([k,v])=>f.append(k,String(v)));if(portfolioOriginal)f.append("original",portfolioOriginal);if(portfolioMixed)f.append("mixed",portfolioMixed);const r=await fetch("/api/admin/portfolio",{method:"POST",body:f});const d=await r.json();if(!r.ok){setOwnerError(d.error||"Не удалось добавить пример.");return;}setPortfolioDraft({title:"",artist:"ARTEMLINK",genre:"Hip-hop / Rap",description:""});setPortfolioOriginal(null);setPortfolioMixed(null);const list=await fetch("/api/portfolio").then(x=>x.json());setSamples(list.samples||[]);}
+  async function removePortfolio(id:string){if(!confirm("Удалить пример из портфолио?"))return;const r=await fetch("/api/admin/portfolio",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});if(r.ok)setSamples(samples.filter(x=>x.id!==id));}
+  async function savePortfolioEdit(sample:Sample){const f=new FormData();f.append("id",sample.id);f.append("title",sample.title);f.append("artist",sample.artist);f.append("genre",sample.genre);f.append("description",sample.description||"");f.append("active","true");const replacements=portfolioReplaceFiles[sample.id];if(replacements?.original)f.append("original",replacements.original);if(replacements?.mixed)f.append("mixed",replacements.mixed);const r=await fetch("/api/admin/portfolio",{method:"PATCH",body:f});const d=await r.json();if(!r.ok){setOwnerError(d.error||"Не удалось обновить пример.");return;}setPortfolioReplaceFiles(v=>({...v,[sample.id]:{}}));const list=await fetch("/api/admin/portfolio").then(x=>x.json());setSamples(list.samples||[]);}
+  async function saveSocialLinks(){const r=await fetch("/api/socials",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({links:socialLinks})});const d=await r.json();if(!r.ok){setOwnerError(d.error||"Не удалось сохранить соцсети.");return;}setSocialLinks(d.links||[]);}
+  async function saveOrderContract(id:string){const draft=contractDrafts[id];if(!draft){setOwnerError("Заполни условия договора.");return;}const r=await fetch(`/api/orders/${id}/contract`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(draft)});const d=await r.json();if(!r.ok){setOwnerError(d.error||"Не удалось сохранить договор.");return;}setOwnerError("Условия договора сохранены. Клиент сможет увидеть и принять их в личном кабинете.");}
+  async function markOrderPaid(id:string,paymentStatus:string){const r=await fetch(`/api/orders/${id}/payment`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({paymentStatus})});if(!r.ok){setOwnerError("Не удалось изменить оплату.");return;}await loadOrders();}
+  async function showCustomerContract(id:string){const r=await fetch(`/api/orders/${id}/contract`);const d=await r.json();if(!r.ok){setNotice(d.error||"Договор не найден.");return;}setContractOrderId(id);setViewContract(d.contract);}
+  async function acceptCustomerContract(){if(!viewContract?.versionHash||!contractOrderId)return;const r=await fetch(`/api/orders/${contractOrderId}/contract`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({versionHash:viewContract.versionHash})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось принять договор.");return;}setViewContract({...viewContract,acceptedAt:d.acceptedAt});await loadCustomerOrders();}
+
+  async function loadUploadDestination() {
+    const response = await fetch("/api/settings/upload-destination");
+    if (response.ok) { const data = await response.json(); setUploadDestination(data.destination || ""); }
+  }
+
+  async function loadServerSettings() {
+    if (!window.artemlinkDesktop) return;
+    try {
+      const [settings, status] = await Promise.all([window.artemlinkDesktop.getServerSettings(), window.artemlinkDesktop.getServerStatus()]);
+      setServerSettings(settings); setServerStatus(status);
+    } catch { setServerSettingsMessage("Не удалось получить параметры локального сервера."); }
+  }
+
+  async function saveServerSettings() {
+    if (!window.artemlinkDesktop) return;
+    setServerSettingsBusy(true); setServerSettingsMessage("");
+    try {
+      const result = await window.artemlinkDesktop.saveServerSettings(serverSettings);
+      setServerSettingsMessage(result.message || (result.ok ? "Сохранено." : "Не удалось сохранить."));
+      await loadServerSettings();
+    } catch { setServerSettingsMessage("Ошибка сохранения настроек сервера."); }
+    finally { setServerSettingsBusy(false); }
+  }
+
+  async function chooseUploadDestination() {
+    if (!window.artemlinkDesktop) { setDestinationMessage("Выбор папки доступен в настольном приложении."); return; }
+    const selected = await window.artemlinkDesktop.chooseUploadFolder();
+    if (!selected) return;
+    const response = await fetch("/api/settings/upload-destination", { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({destination:selected}) });
+    const data = await response.json();
+    if (!response.ok) { setDestinationMessage(data.error || "Не удалось сохранить папку."); return; }
+    setUploadDestination(data.destination);
+    setDestinationMessage("Папка сохранена. Новые исходники и версии будут записываться туда.");
+  }
+
+  async function uploadVersion(orderId: string) {
+    const file = versionFiles[orderId];
+    const label = (versionLabels[orderId] || "").trim();
+    if (!file || !label) { setOwnerError("Для версии укажи название и выбери аудиофайл."); return; }
+    setVersionBusy(orderId); setOwnerError("");
+    try {
+      const form = new FormData(); form.append("label",label); form.append("file",file,file.name);
+      const response = await fetch(`/api/orders/${orderId}/versions`,{method:"POST",body:form});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось загрузить версию.");
+      setVersionLabels(current=>({...current,[orderId]:""}));
+      setVersionFiles(current=>({...current,[orderId]:null}));
+      await loadOrders();
+    } catch (error) { setOwnerError(error instanceof Error ? error.message : "Ошибка загрузки версии."); }
+    finally { setVersionBusy(""); }
+  }
+
+  async function changeOrderStatus(id: string, status: string) {
+    const response = await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+    if (response.ok) await loadOrders();
+    else setOwnerError("Не удалось изменить статус заказа.");
+  }
+
+  async function ownerLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setOwnerAuthenticated(false); setOrders([]); setSection("home");
+  }
+
+  useEffect(() => { if (section === "owner" && ownerAuthenticated) { loadOrders(); loadUploadDestination(); loadServerSettings(); loadSupportThreads(); fetch("/api/admin/portfolio").then(r=>r.json()).then(d=>setSamples(d.samples||[])).catch(()=>{}); } }, [section, ownerAuthenticated]);
+  useEffect(() => { if(section === "client" && customer) loadCustomerOrders(); }, [section,customer]);
+  useEffect(() => { if(supportOpen && supportThreadId) loadSupportMessages(supportThreadId); }, [supportOpen]);
+
+  // Keep both project and support chats fresh while they are open.
+  useEffect(() => {
+    if (!orderChatId) return;
+    const refresh = async () => {
+      const response = await fetch(`/api/orders/${orderChatId}/chat`, { cache: "no-store" });
+      if (response.ok) { const data = await response.json(); setOrderMessages(data.messages || []); }
+    };
+    const timer = window.setInterval(() => { void refresh(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [orderChatId]);
+
+  useEffect(() => {
+    if (!supportOpen || !supportThreadId) return;
+    const refresh = async () => {
+      const response = await fetch(`/api/support/${supportThreadId}`, { cache: "no-store" });
+      if (response.ok) { const data = await response.json(); setSupportMessages(data.messages || []); }
+    };
+    const timer = window.setInterval(() => { void refresh(); }, 6000);
+    return () => window.clearInterval(timer);
+  }, [supportOpen, supportThreadId]);
+
+  useEffect(() => {
+    if (section !== "owner" || !selectedSupportThread) return;
+    const refresh = async () => {
+      const response = await fetch(`/api/support/${selectedSupportThread}`, { cache: "no-store" });
+      if (response.ok) { const data = await response.json(); setSupportMessages(data.messages || []); }
+    };
+    const timer = window.setInterval(() => { void refresh(); }, 6000);
+    return () => window.clearInterval(timer);
+  }, [section, selectedSupportThread]);
+
+  const currency = useMemo(() => country === "Беларусь" ? "BYN" : country === "Россия" ? "RUB" : country === "Украина" ? "UAH" : country === "Казахстан" ? "KZT" : "валюта по согласованию", [country]);
+
+  async function createOrder() {
+    if (!customer) { setNotice("Сначала создай аккаунт или войди в личный кабинет."); return; }
+    if (!name.trim() || !email.trim() || !track.trim()) {
+      setNotice("Заполни имя, контактный e-mail и название проекта.");
+      return;
+    }
+    setNotice("Создаём заказ и загружаем файлы…");
+    try {
+      const response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, country, service, track, brief }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось создать заказ.");
+      if (uploadFiles.length) {
+        const form = new FormData();
+        form.append("uploadToken", data.order.uploadToken);
+        uploadFiles.forEach(file => form.append("files", file, file.name));
+        const uploadResponse = await fetch(`/api/orders/${data.order.id}/files`, { method: "POST", body: form });
+        const uploadData = await uploadResponse.json();
+        if (!uploadResponse.ok) throw new Error(`Заказ создан, но файлы не загружены: ${uploadData.error || "ошибка загрузки"}. Номер заказа: ${data.order.id.slice(0,8).toUpperCase()}`);
+      }
+      setNotice(`Заказ создан. Номер: ${data.order.id.slice(0, 8).toUpperCase()}. ${uploadFiles.length ? `Загружено файлов: ${uploadFiles.length}.` : ""}`);
+      setUploadFiles([]); await loadCustomerOrders();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Ошибка отправки заказа."); }
+  }
+
+
+  return (
+    <main>
+      <header className="topbar">
+        <a className="brand" href="#" onClick={() => setSection("home")}><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></a>
+        <nav>
+          <a href="#services">Услуги</a><a href="#portfolio">Портфолио</a><a href="#process">Как работаем</a>
+        </nav>
+        <div className="top-actions">
+          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)}>{country}⌄</button>
+          {isDesktopApp && <button className="outline-btn" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр сайта" : "Управление"}</button>}
+          <button className="outline-btn" onClick={() => setSection("client")}>Личный кабинет</button><button className="outline-btn" onClick={()=>setSupportOpen(true)}>Поддержка</button>
+        </div>
+      </header>
+
+      {countryOpen && <div className="country-menu">
+        {(["Беларусь", "Россия", "Украина", "Казахстан", "Другая страна"] as Country[]).map(c => <button key={c} onClick={() => {setCountry(c); setCountryOpen(false);}}>{c}{c === "Другая страна" ? " ↗" : ""}</button>)}
+        <small>Страна нужна для выбора валюты и подходящих условий договора.</small>
+      </div>}
+
+      {section === "home" && <>
+        <section className="hero">
+          <div className="hero-copy">
+            <div className="eyebrow"><span className="dot"/> НЕЗАВИСИМАЯ АУДИОПРОДАКШН-ПЛАТФОРМА</div>
+            <h1>ТВОЙ ТРЕК.<br/><span>ГОТОВ К РЕЛИЗУ.</span></h1>
+            <p className="lead">Сведение и мастеринг с вниманием к деталям: читаемый вокал, собранный низ и цельный баланс. Ты слышишь результат, согласовываешь правки и получаешь финальные файлы в одном личном кабинете.</p>
+            <p className="hero-proof">7 ЛЕТ ПРАКТИКИ В ЗАПИСИ И СВЕДЕНИИ · ЛИЧНАЯ РАБОТА НАД КАЖДЫМ ПРОЕКТОМ</p>
+            <div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Оформить заказ <b>↗</b></button><a className="text-link" href="#portfolio">Послушать работы <span>↓</span></a></div>
+            <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
+          </div>
+          <div className="hero-art">
+            <div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>STUDIO</small></div></div></div>
+            <div className="art-caption"><span>INDEPENDENT SOUND</span><span>EST. 2026</span></div>
+          </div>
+        </section>
+
+        <section className="ticker"><span>СВЕДЕНИЕ</span><b>✳</b><span>МАСТЕРИНГ</span><b>✳</b><span>ДИСТРИБУЦИЯ</span><b>✳</b><span>ТВОЯ МУЗЫКА</span></section>
+
+        <section className="section" id="services">
+          <div className="section-head"><div><div className="eyebrow">ЧТО МЫ ДЕЛАЕМ</div><h2>ЗВУК, КОТОРЫЙ<br/>РАБОТАЕТ НА ТЕБЯ.</h2></div><p>Сначала знакомишься с примерами и выбираешь услугу. До оплаты мы согласуем задачу, цену, сроки и формат результата — без неожиданных доплат.</p></div>
+          <div className="service-grid">
+            <article className="service-card"><span className="number">01</span><div className="service-icon">≋</div><h3>Сведение</h3><p>Баланс инструментов, глубина, панорама и обработка вокала. Работаем с твоими исходниками и музыкальной задачей, а не с универсальным пресетом.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Заказать услугу ↗</a></article>
+            <article className="service-card"><span className="number">02</span><div className="service-icon">◉</div><h3>Мастеринг</h3><p>Финальный тональный и динамический баланс, контроль пиков и подготовка файлов под согласованные требования релиза.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Заказать услугу ↗</a></article>
+            <article className="service-card"><span className="number">03</span><div className="service-icon">⇧</div><h3>Дистрибуция</h3><p>Подготовка аудио и метаданных, проверка материалов и сопровождение подачи релиза. Доступность площадок и сроки публикации зависят от дистрибьютора.</p><a onClick={() => {setService("Дистрибуция"); setSection("client");}}>Заказать услугу ↗</a></article>
+          </div>
+        </section>
+
+        <section className="portfolio section" id="portfolio">
+          <div className="section-head"><div><div className="eyebrow">ЗВУЧАНИЕ В ДЕТАЛЯХ</div><h2>ДО / ПОСЛЕ.</h2></div><p>Сравнивай исходник и обработанную версию на одинаковом фрагменте. Оценивай не громкость, а разборчивость, баланс и то, как элементы работают вместе.</p></div>
+          <div className="sample-grid">{samples.map((s, i) => <article className="sample-card" key={s.id}><div className="sample-top"><span>{String(i+1).padStart(2,"0")}</span><span>{s.genre}</span></div><div className="wave">{Array.from({length:46}, (_,n)=><i key={n} style={{height:`${12 + ((n*17+i*13)%55)}%`}}/>)}</div><h3>{s.title}</h3><p>{s.artist}</p>{s.description&&<p>{s.description}</p>}<div className="sample-audio">{s.hasOriginal&&<label>ORIGINAL<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=original`}/></label>}{s.hasMixed&&<label>MIXED<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=mixed`}/></label>}</div></article>)}</div>{samples.length===0&&<p className="muted">Примеры работ скоро появятся. Пока можешь связаться со мной и обсудить свой проект.</p>}
+        </section>
+
+        <section className="process section" id="process"><div className="eyebrow">ПРОСТОЙ ПРОЦЕСС</div><h2>ОТ ФАЙЛОВ ДО<br/>ГОТОВОГО РЕЛИЗА.</h2><div className="steps"><div><b>01</b><h3>Расскажи о треке</h3><p>Выбери услугу, укажи жанр и пожелания. Подготовь дорожки без мастеринга на мастере, если это возможно.</p></div><div><b>02</b><h3>Утверди условия</h3><p>Проверь состав работ, цену, сроки и число правок. Подпиши согласованный договор и оплати заказ.</p></div><div><b>03</b><h3>Обсуждай процесс</h3><p>Получай версии, задавай вопросы в чате проекта и отправляй замечания одним списком.</p></div><div><b>04</b><h3>Забери мастер</h3><p>Прослушай финал, скачай согласованные форматы и сохрани историю заказа в кабинете.</p></div></div></section>
+
+        <section className="cta"><div><div className="eyebrow">ГОТОВ НАЧАТЬ?</div><h2>ДАВАЙ СДЕЛАЕМ<br/>ТВОЙ ЗВУК.</h2></div><button className="primary-btn" onClick={() => setSection("client")}>Создать заказ ↗</button></section>
+      </>}
+
+      {section === "client" && <section className="workspace">
+        <button className="back" onClick={() => {setSection("home");setNotice("");}}>← На главную</button>
+        <div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">{customer?"ТВОИ ПРОЕКТЫ.":"ВОЙТИ ИЛИ СОЗДАТЬ АККАУНТ."}</h1>
+        {!customer ? <div className="customer-auth-card"><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?"Создать аккаунт ↗":"Войти ↗"}</button>{customerError&&<p className="notice">{customerError}</p>}<small>Аккаунт нужен, чтобы видеть свои заказы, получать версии миксов и общаться по проекту.</small></div> : <><div className="customer-welcome"><span>{customer.name} · {customer.email}</span><button className="outline-btn" onClick={customerLogout}>Выйти</button></div><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}>↻ Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Стоимость: {o.price}</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button>{o.paymentStatus==="Оплачен"&&<button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button>}</div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
+        <div className="new-order-title"><div className="eyebrow">{customer?"НОВЫЙ ПРОЕКТ":"СНАЧАЛА ВОЙДИ В АККАУНТ"}</div><h2>НОВЫЙ ЗАКАЗ.</h2></div>
+        <div className="form-layout"><div className="form-main">
+          <label>ТВОЁ ИМЯ<input value={name} readOnly={Boolean(customer)} onChange={e=>setName(e.target.value)} placeholder="Как к тебе обращаться"/></label>
+          <label>EMAIL ДЛЯ СВЯЗИ<input type="email" value={email} readOnly={Boolean(customer)} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/></label>
+          <label>СТРАНА<select value={country} onChange={e=>setCountry(e.target.value as Country)}>{["Беларусь","Россия","Украина","Казахстан","Другая страна"].map(c=><option key={c}>{c}</option>)}</select></label>
+          <label>УСЛУГА<select value={service} onChange={e=>setService(e.target.value)}>{["Сведение","Сведение + мастеринг","Мастеринг","Дистрибуция","Комплексный релиз"].map(s=><option key={s}>{s}</option>)}</select></label>
+          <label>НАЗВАНИЕ ПРОЕКТА / ТРЕКА<input value={track} onChange={e=>setTrack(e.target.value)} placeholder="Название трека или релиза"/></label>
+          <label>ТЕХНИЧЕСКОЕ ЗАДАНИЕ<textarea value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Желаемое звучание, референсы, пожелания..." rows={5}/></label>
+          <label className="upload">ИСХОДНЫЕ ФАЙЛЫ<input type="file" multiple accept=".wav,.mp3,.aiff,.aif,.flac,.zip,.rar,.7z" onChange={e=>setUploadFiles(Array.from(e.target.files || []))} /><small>WAV, MP3, AIFF, FLAC или архивы. До 200 МБ на файл, до 500 МБ на заказ. Файлы хранятся в закрытой папке и доступны только владельцу.</small>{uploadFiles.length > 0 && <small className="selected-files">Выбрано файлов: {uploadFiles.length} · {(uploadFiles.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1)} МБ</small>}</label>
+          <div className="step-help"><b>ЧТО ДАЛЬШЕ?</b><p>1. Проверь контакты и файлы. 2. Мы уточним задачу и подтвердим стоимость и срок. 3. Ты получишь договор с конкретными условиями. 4. После согласования и оплаты заказ перейдёт в работу.</p></div>
+          <button className="primary-btn" disabled={!customer} onClick={createOrder}>Отправить заявку на расчёт ↗</button>
+          {notice && <p className="notice">{notice}</p>}
+        </div><aside className="summary"><span className="eyebrow">ВАШ ЗАКАЗ</span><h3>{service}</h3><p>Страна: {country}</p><p>Валюта: {currency}</p><div className="rule"/><p className="muted">Стоимость и сроки будут согласованы до подписания договора. Никаких скрытых условий.</p><div className="rule"/><strong>Следующий шаг</strong><p className="muted">Мы проверим исходники и подтвердим точную стоимость, срок и состав работ до заключения договора.</p></aside></div>{orderChatId&&<div className="orders-panel project-chat"><div className="orders-title"><h2>ЧАТ ПРОЕКТА</h2><button className="outline-btn" onClick={()=>setOrderChatId("")}>Закрыть</button></div><div className="support-chat-log">{orderMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={orderReply} onChange={e=>setOrderReply(e.target.value)} placeholder="Вопросы по сведению, замечания к версии…"/><button className="primary-btn" onClick={sendOrderMessage}>Отправить</button></div>}
+      </section>}
+
+      {section === "owner" && <section className="workspace">
+        <button className="back" onClick={()=>setSection("home")}>← На публичный сайт</button>
+        <div className="eyebrow">АРТЕМЛИНК / ЗАЩИЩЁННОЕ УПРАВЛЕНИЕ</div>
+        {!ownerAuthenticated ? <div className="admin-login">
+          <h1 className="workspace-title">{setupRequired ? "СОЗДАНИЕ ВЛАДЕЛЬЦА." : "ВХОД В СИСТЕМУ."}</h1>
+          <p className="muted">{setupRequired ? "Первый запуск. Придумай пароль не короче 12 символов. Первичная настройка разрешена только с этого компьютера." : "Доступ только для владельца ARTEMLINK STUDIO."}</p>
+          <label className="admin-password">{setupRequired ? "ПРИДУМАЙТЕ ПАРОЛЬ" : "ПАРОЛЬ ВЛАДЕЛЬЦА"}<input type="password" autoComplete="current-password" value={ownerPassword} onChange={e=>setOwnerPassword(e.target.value)} placeholder="Не менее 12 символов" onKeyDown={e=>{if(e.key==="Enter") ownerAuth();}} /></label>
+          <button className="primary-btn" disabled={ownerBusy || ownerPassword.length < (setupRequired ? 12 : 1)} onClick={ownerAuth}>{ownerBusy ? "Подождите…" : setupRequired ? "Создать учётную запись ↗" : "Войти ↗"}</button>
+          {ownerError && <p className="notice">{ownerError}</p>}
+        </div> : <>
+          <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент ↗</button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
+          <div className="admin-card storage-settings"><span>ПАПКА ДЛЯ ИСХОДНИКОВ И ВЕРСИЙ</span><p className="storage-path">{uploadDestination || "Пока используется папка данных приложения по умолчанию."}</p><button className="outline-btn" onClick={chooseUploadDestination}>Выбрать папку на компьютере ↗</button><small>Клиенты не видят этот путь и не могут его менять. Настройка действует для новых загрузок.</small>{destinationMessage && <p className="notice">{destinationMessage}</p>}</div>
+          {isDesktopApp && <div className="admin-card server-settings-card">
+            <div className="server-settings-head"><div><span>РЕСУРСЫ ЛОКАЛЬНОГО СЕРВЕРА</span><p className="server-state"><i className={serverStatus.running ? "status-dot online" : "status-dot"}/>{serverStatus.running ? `Работает · PID ${serverStatus.pid ?? "—"}` : "Остановлен"}</p></div><button className="outline-btn" onClick={loadServerSettings}>Обновить</button></div>
+            <div className="server-settings-grid">
+              <label>ЛИМИТ ПАМЯТИ NODE.JS (HEAP)<select value={serverSettings.memoryMb} onChange={e=>setServerSettings(v=>({...v,memoryMb:Number(e.target.value)}))}>{[768,1024,1536,2048,3072,4096].map(v=><option key={v} value={v}>{v>=1024?`${(v/1024).toFixed(v%1024?1:0)} ГБ`:`${v} МБ`}</option>)}</select></label>
+              <label>РЕЖИМ НАГРУЗКИ<select value={serverSettings.cpuMode} onChange={e=>setServerSettings(v=>({...v,cpuMode:e.target.value as "eco"|"balanced"|"performance"}))}><option value="eco">Экономичный — низкий приоритет, пул 2</option><option value="balanced">Сбалансированный — ниже обычного, пул 4</option><option value="performance">Производительный — обычный приоритет, пул 8</option></select></label>
+            </div>
+            <p className="muted">Память задаёт лимит JavaScript heap, а режим меняет приоритет процесса Windows и размер пула фоновых потоков. Это не закрепление ядер и не жёсткий процент CPU; полный расход памяти процесса будет выше лимита heap.</p>
+            <button className="outline-btn" disabled={serverSettingsBusy} onClick={saveServerSettings}>{serverSettingsBusy ? "Сохраняю и перезапускаю…" : "Сохранить и перезапустить сервер"}</button>
+            {serverSettingsMessage && <p className="notice">{serverSettingsMessage}</p>}
+          </div>}
+          <div className="admin-grid"><div className="admin-card"><span>ПОРТФОЛИО</span><strong>{samples.length}</strong><p>Примеров в базе данных</p></div><div className="admin-card"><span>ВСЕ ЗАКАЗЫ</span><strong>{orders.length}</strong><p>Сохранены на этом компьютере</p></div><div className="admin-card"><span>НОВЫЕ ЗАКАЗЫ</span><strong>{orders.filter(o=>o.status==="Новый").length}</strong><p>Требуют внимания</p><button className="outline-btn" onClick={loadOrders}>Обновить список</button></div></div>
+          <div className="orders-panel"><div className="orders-title"><h2>УПРАВЛЕНИЕ ПОРТФОЛИО</h2></div><div className="portfolio-admin-form"><input placeholder="Название трека" value={portfolioDraft.title} onChange={e=>setPortfolioDraft(v=>({...v,title:e.target.value}))}/><input placeholder="Исполнитель" value={portfolioDraft.artist} onChange={e=>setPortfolioDraft(v=>({...v,artist:e.target.value}))}/><input placeholder="Жанр" value={portfolioDraft.genre} onChange={e=>setPortfolioDraft(v=>({...v,genre:e.target.value}))}/><textarea placeholder="Описание / особенности сведения" value={portfolioDraft.description} onChange={e=>setPortfolioDraft(v=>({...v,description:e.target.value}))}/><label>Исходник (необязательно)<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioOriginal(e.target.files?.[0]||null)}/></label><label>Обработанная версия<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioMixed(e.target.files?.[0]||null)}/></label><button className="primary-btn" onClick={addPortfolio}>Добавить пример в портфолио ↗</button></div>{samples.map(s=><div className="portfolio-admin-row editable" key={s.id}><div className="portfolio-edit-fields"><input value={s.title} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,title:e.target.value}:x))}/><input value={s.artist} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,artist:e.target.value}:x))}/><input value={s.genre} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,genre:e.target.value}:x))}/><textarea value={s.description||""} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,description:e.target.value}:x))}/><label>Заменить исходник<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioReplaceFiles(v=>({...v,[s.id]:{...v[s.id],original:e.target.files?.[0]||null}}))}/></label><label>Заменить обработанную версию<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioReplaceFiles(v=>({...v,[s.id]:{...v[s.id],mixed:e.target.files?.[0]||null}}))}/></label><button className="outline-btn" onClick={()=>savePortfolioEdit(s)}>Сохранить изменения</button></div><button className="outline-btn danger-btn" onClick={()=>removePortfolio(s.id)}>Удалить</button></div>)}</div>
+          <div className="orders-panel"><div className="orders-title"><h2>СОЦИАЛЬНЫЕ СЕТИ</h2><button className="outline-btn" onClick={saveSocialLinks}>Сохранить</button></div>{socialLinks.map((link,i)=><div className="social-admin-row" key={link.id}><input value={link.platform} onChange={e=>setSocialLinks(v=>v.map((x,j)=>j===i?{...x,platform:e.target.value}:x))}/><input value={link.url} onChange={e=>setSocialLinks(v=>v.map((x,j)=>j===i?{...x,url:e.target.value}:x))}/><button className="outline-btn" onClick={()=>setSocialLinks(v=>v.filter((_,j)=>j!==i))}>×</button></div>)}<div className="social-admin-row"><input value={socialDraft.platform} onChange={e=>setSocialDraft(v=>({...v,platform:e.target.value}))} placeholder="Telegram / Instagram"/><input value={socialDraft.url} onChange={e=>setSocialDraft(v=>({...v,url:e.target.value}))} placeholder="https://…"/><button className="outline-btn" onClick={()=>{if(socialDraft.platform&&socialDraft.url){setSocialLinks(v=>[...v,{id:crypto.randomUUID(),...socialDraft}]);setSocialDraft({platform:"Telegram",url:""});}}}>Добавить</button></div></div>
+          <div className="orders-panel"><div className="orders-title"><h2>ОБРАЩЕНИЯ В ПОДДЕРЖКУ</h2><button className="outline-btn" onClick={loadSupportThreads}>↻ Обновить</button></div>{supportThreads.map(t=><button className="support-thread-row" key={t.id} onClick={()=>loadAdminSupport(t.id)}>{t.name} · {t.email} · {new Date(t.updatedAt).toLocaleString("ru-RU")}</button>)}{selectedSupportThread&&<><div className="support-chat-log">{supportMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={supportReply} onChange={e=>setSupportReply(e.target.value)} placeholder="Ответ клиенту…"/><button className="primary-btn" onClick={sendAdminSupportReply}>Ответить</button></>}</div>
+          <div className="orders-panel"><div className="orders-title"><h2>ЗАКАЗЫ КЛИЕНТОВ</h2><button className="outline-btn" onClick={loadOrders}>↻ Обновить</button></div>
+          <p className="muted">Онлайн-эквайринг пока не подключён. Отмечай оплату вручную только после фактического поступления денег.</p>{orders.length === 0 ? <p className="muted">Пока заказов нет. Когда клиент отправит форму на сайте, заказ появится здесь.</p> : orders.map(order=><article className="order-row" key={order.id}><div className="order-main"><b>{order.track}</b><span>{order.name} · {order.email}</span><small>{order.service} · {order.country} · {new Date(order.createdAt).toLocaleString("ru-RU")}</small>{order.brief && <p>{order.brief}</p>}<div className="contract-admin"><input placeholder="Цена" value={contractDrafts[order.id]?.price??""} onChange={e=>setContractDrafts(v=>({...v,[order.id]:{price:e.target.value,currency:v[order.id]?.currency||currency,dueDate:v[order.id]?.dueDate||"",scope:v[order.id]?.scope||order.service,revisions:v[order.id]?.revisions||"1"}}))}/><input placeholder="Валюта" value={contractDrafts[order.id]?.currency??currency} onChange={e=>setContractDrafts(v=>({...v,[order.id]:{price:v[order.id]?.price||"",currency:e.target.value,dueDate:v[order.id]?.dueDate||"",scope:v[order.id]?.scope||order.service,revisions:v[order.id]?.revisions||"1"}}))}/><input placeholder="Срок" value={contractDrafts[order.id]?.dueDate??""} onChange={e=>setContractDrafts(v=>({...v,[order.id]:{price:v[order.id]?.price||"",currency:v[order.id]?.currency||currency,dueDate:e.target.value,scope:v[order.id]?.scope||order.service,revisions:v[order.id]?.revisions||"1"}}))}/><input placeholder="Раунды правок" value={contractDrafts[order.id]?.revisions??"1"} onChange={e=>setContractDrafts(v=>({...v,[order.id]:{price:v[order.id]?.price||"",currency:v[order.id]?.currency||currency,dueDate:v[order.id]?.dueDate||"",scope:v[order.id]?.scope||order.service,revisions:e.target.value}}))}/><textarea placeholder="Состав работ" value={contractDrafts[order.id]?.scope??order.service} onChange={e=>setContractDrafts(v=>({...v,[order.id]:{price:v[order.id]?.price||"",currency:v[order.id]?.currency||currency,dueDate:v[order.id]?.dueDate||"",scope:e.target.value,revisions:v[order.id]?.revisions||"1"}}))}/><button className="outline-btn" onClick={()=>saveOrderContract(order.id)}>Сохранить условия договора</button><span>Оплата: {order.paymentStatus||"Ожидает оплаты"}</span><button className="outline-btn" onClick={()=>markOrderPaid(order.id,order.paymentStatus==="Оплачен"?"Ожидает оплаты":"Оплачен")}>{order.paymentStatus==="Оплачен"?"Снять отметку оплаты":"Подтвердить оплату"}</button>{order.paymentStatus==="Оплачен"&&<button className="outline-btn" onClick={()=>loadOrderChat(order.id)}>Открыть чат проекта</button>}</div>{order.files && order.files.length > 0 && <div className="order-files"><b>ИСХОДНИКИ КЛИЕНТА</b>{order.files.map(file=><a key={file.id} href={`/api/files/${file.id}`}>{file.originalName} · {(file.size/1024/1024).toFixed(1)} МБ ↧</a>)}</div>}
+            <div className="order-files version-files"><b>ГОТОВЫЕ ВЕРСИИ ПРОЕКТА</b>{(order.versions || []).map(version=><div className="version-item" key={version.id}><span>{version.label} · {version.originalName}</span><audio controls preload="none" src={`/api/files/${version.id}`}/><a href={`/api/files/${version.id}`}>Скачать ↧</a></div>)}
+            <div className="version-upload"><input value={versionLabels[order.id] || ""} onChange={e=>setVersionLabels(current=>({...current,[order.id]:e.target.value}))} placeholder="Например: Mix v1 / Master Final"/><input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setVersionFiles(current=>({...current,[order.id]:e.target.files?.[0] || null}))}/><button className="outline-btn" disabled={versionBusy===order.id} onClick={()=>uploadVersion(order.id)}>{versionBusy===order.id ? "Загружаю…" : "Загрузить версию"}</button></div></div></div><select aria-label="Статус заказа" value={order.status} onChange={e=>changeOrderStatus(order.id,e.target.value)}>{["Новый","В работе","Ожидает ответа","Завершён","Отменён"].map(status=><option key={status}>{status}</option>)}</select></article>)}
+          {orderChatId&&<div className="project-chat"><div className="orders-title"><h3>ЧАТ ПРОЕКТА</h3><button className="outline-btn" onClick={()=>setOrderChatId("")}>Закрыть</button></div><div className="support-chat-log">{orderMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={orderReply} onChange={e=>setOrderReply(e.target.value)} placeholder="Ответ клиенту…"/><button className="primary-btn" onClick={sendOrderMessage}>Отправить</button></div>}
+          </div>
+          {ownerError&&<p className="notice">{ownerError}</p>}
+          <p className="notice">Пароли хранятся в виде криптографического хеша, а доступ к заказам проверяется сервером. Исходники и версии хранятся вне публичной папки и скачиваются только после входа владельца. Антивирусная проверка, резервные копии и 2FA ещё не реализованы. Не подключай публичный туннель до их реализации.</p>
+        </>}
+      </section>}
+
+      {contractOpen && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setContractOpen(false)}>×</button><div className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</div><h2>УСЛОВИЯ ЗАКАЗА</h2><p>Это пока не готовый к подписанию юридический документ. После выбора применимого права подготовим отдельный договор между двумя физическими лицами.</p><div className="contract-preview"><b>Заказчик:</b> {name}<br/><b>Исполнитель:</b> Артём (ФИО и данные будут добавлены)<br/><b>Страна заказчика:</b> {country}<br/><b>Услуга:</b> {service}<br/><b>Проект:</b> {track}<br/><b>Описание:</b> {brief || "Не указано"}<br/><b>Цена и срок:</b> согласуются отдельно до заключения договора.</div><label className="check"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Я понимаю, что это предварительный просмотр, а не подписание договора.</label><button className="primary-btn" disabled={!accepted} onClick={()=>{setContractOpen(false);setNotice("Данные сохранены только в демонстрации. Подписание будет включено после реализации юридического модуля.");}}>Подтвердить ознакомление</button></div></div>}
+
+      {ownerPreview && isDesktopApp && <div className="preview-ribbon"><span>ПРЕДПРОСМОТР ПУБЛИЧНОГО САЙТА — КЛИЕНТСКИЙ ВИД</span><button onClick={()=>{setOwnerPreview(false);setSection("owner");}}>Вернуться в панель владельца ↗</button></div>}
+      <footer><div className="brand"><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></div><span>© 2026 ARTEMLINK STUDIO</span><span>Сведение · Мастеринг · Дистрибуция</span><div className="social-icons">{socialLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noreferrer" aria-label={link.platform} title={link.platform}><SocialGlyph platform={link.platform}/></a>)}</div></footer>
+      <button className="support-fab" onClick={()=>setSupportOpen(true)} aria-label="Открыть чат поддержки">✉</button>
+      {supportOpen && <div className="support-widget"><div className="support-widget-head"><b>ПОДДЕРЖКА ARTEMLINK</b><button onClick={()=>setSupportOpen(false)}>×</button></div>{supportThreadId ? <><div className="support-chat-log">{supportMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={supportReply} onChange={e=>setSupportReply(e.target.value)} placeholder="Напиши сообщение…"/><button className="primary-btn" onClick={sendSupportReply}>Отправить</button></> : <><p className="muted">Оставь вопрос — я отвечу в этом чате. Не закрывай браузер, чтобы сохранить доступ к переписке.</p><input value={supportName} onChange={e=>setSupportName(e.target.value)} placeholder="Твоё имя"/><input value={supportEmail} onChange={e=>setSupportEmail(e.target.value)} placeholder="E-mail"/><textarea value={supportBody} onChange={e=>setSupportBody(e.target.value)} placeholder="Чем могу помочь?"/><button className="primary-btn" onClick={submitSupport}>Отправить сообщение</button></>}</div>}
+      {viewContract && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setViewContract(null)}>×</button><div className="eyebrow">УСЛОВИЯ ЗАКАЗА</div><h2>ДОГОВОР НА УСЛУГИ</h2><div className="contract-preview"><b>Заказчик:</b> {customer?.name} · {customer?.email}<br/><b>Исполнитель:</b> ARTEMLINK STUDIO (реквизиты Исполнителя должны быть внесены в окончательную редакцию до запуска)<br/><b>Проект:</b> {customerOrders.find(o=>o.id===contractOrderId)?.track||"Музыкальный проект"}<br/><b>Услуга:</b> {customerOrders.find(o=>o.id===contractOrderId)?.service||"Аудиопроизводство"}<br/><b>Стоимость:</b> {viewContract.price} {viewContract.currency}<br/><b>Срок:</b> {viewContract.dueDate||"Согласуется сторонами"}<br/><b>Количество раундов правок:</b> {viewContract.revisions}<br/><b>Состав работ:</b><br/>{viewContract.scope}<hr/><b>Основные условия</b><br/>1. Заказчик подтверждает наличие прав и разрешений на переданные аудиоматериалы, композиции, исполнения, семплы и иные объекты.<br/>2. Исполнитель использует исходники только для выполнения согласованного заказа и не публикует проект в портфолио без отдельного согласия Заказчика.<br/>3. Включённое количество правок ограничено указанным выше числом и первоначальным техническим заданием. Новые задачи согласуются и оплачиваются отдельно.<br/>4. Финальные файлы передаются после согласования результата и полной оплаты, если стороны письменно не договорились иначе.<br/>5. Стороны обязуются не раскрывать непубличные исходники, черновики и переписку, кроме случаев, необходимых для исполнения заказа или предусмотренных законом.<br/>6. Заказчик проверяет результат и направляет единый список замечаний в течение 5 календарных дней после получения версии.<br/>7. Настоящие условия являются индивидуальным заданием к договору оказания услуг. До публичного запуска в договор должны быть добавлены полные юридические данные Исполнителя и проверено применимое право.</div>{viewContract.acceptedAt?<p className="notice">Согласие зафиксировано: {new Date(viewContract.acceptedAt).toLocaleString("ru-RU")}. Идентификатор редакции: {viewContract.versionHash?.slice(0,16)}.</p>:<><p className="muted">Кнопка фиксирует факт ознакомления и согласия с этой редакцией условий, ID аккаунта и время на сервере. Это не квалифицированная электронная подпись и не заменяет её, если закон требует именно такую подпись.</p><button className="primary-btn" onClick={acceptCustomerContract}>Согласен с условиями заказа</button></>}</div></div>}
+    </main>
+  );
+}

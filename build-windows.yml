@@ -1,0 +1,45 @@
+name: Build ARTEMLINK STUDIO for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: artemlink-studio-desktop
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer
+        run: npm run desktop:dist
+
+      - name: Verify installer exists
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path dist -Filter '*.exe' -File
+          if (-not $files) { throw 'No EXE installer was produced.' }
+          $files | ForEach-Object { Write-Host $_.FullName }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARTEMLINK-STUDIO-Windows-x64
+          path: artemlink-studio-desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,2 @@
+import { NextResponse } from 'next/server'; import { getCustomerSession } from '../../../../lib/auth'; import { listCustomerOrders } from '../../../../lib/store';
+export const runtime='nodejs'; export async function GET(){ const customer=await getCustomerSession(); if(!customer)return NextResponse.json({error:'Войди в личный кабинет.'},{status:401}); return NextResponse.json({orders:await listCustomerOrders(customer.id)}); }
