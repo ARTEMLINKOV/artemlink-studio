@@ -91,16 +91,18 @@ try {
 
   const cssPath = html.match(/href="([^"]+\.css[^"]*)"/)?.[1];
   if (!cssPath) throw new Error("Packaged home page did not reference a CSS asset.");
-  const cssResponse = await fetch(new URL(cssPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`));
+  const cssResponse = await fetch(new URL(cssPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`), { signal: AbortSignal.timeout(10000) });
   if (!cssResponse.ok || !(cssResponse.headers.get("content-type") || "").includes("text/css")) {
     throw new Error("Packaged CSS asset could not be loaded.");
   }
+  await cssResponse.arrayBuffer();
   const jsPath = html.match(/src="([^"]+\.js[^"]*)"/)?.[1];
   if (!jsPath) throw new Error("Packaged home page did not reference a JavaScript asset.");
-  const jsResponse = await fetch(new URL(jsPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`));
+  const jsResponse = await fetch(new URL(jsPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`), { signal: AbortSignal.timeout(10000) });
   if (!jsResponse.ok || !(jsResponse.headers.get("content-type") || "").includes("javascript")) {
     throw new Error("Packaged JavaScript asset could not be loaded.");
   }
+  await jsResponse.arrayBuffer();
 
   console.log("Packaged Windows runtime smoke test passed: Next.js resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
 } finally {
