@@ -30,6 +30,8 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS portfolio_samples (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', original_path TEXT, mixed_path TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS social_links (id TEXT PRIMARY KEY, platform TEXT NOT NULL, url TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, order_id TEXT, customer_id TEXT, thread_id TEXT, sender_role TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, entity_type TEXT, entity_id TEXT, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at DESC);
       CREATE TABLE IF NOT EXISTS support_threads (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, access_token_hash TEXT NOT NULL DEFAULT '', access_expires_at INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS order_contracts (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, price TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '', revisions TEXT NOT NULL DEFAULT '1', version_hash TEXT NOT NULL DEFAULT '', accepted_at TEXT, accepted_by TEXT);
       CREATE INDEX IF NOT EXISTS idx_messages_order ON messages(order_id,created_at);
@@ -291,6 +293,36 @@ export async function getSocialLinks() { const db=await getDb(); return many<any
 export async function replaceSocialLinks(items:Array<{id:string;platform:string;url:string}>) { const db=await getDb(); db.run('DELETE FROM social_links'); items.forEach((x,i)=>db.run('INSERT INTO social_links (id,platform,url,sort_order) VALUES (?,?,?,?)',[x.id,x.platform,x.url,i])); persist(db); }
 export async function addMessage(input:{id:string;orderId?:string|null;customerId?:string|null;threadId?:string|null;senderRole:'customer'|'owner'|'guest';senderName:string;body:string}) { const db=await getDb(); db.run('INSERT INTO messages (id,order_id,customer_id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,?,?,0)',[input.id,input.orderId||null,input.customerId||null,input.threadId||null,input.senderRole,input.senderName,input.body,new Date().toISOString()]); if(input.threadId)db.run('UPDATE support_threads SET updated_at=? WHERE id=?',[new Date().toISOString(),input.threadId]); persist(db); }
 export async function listOrderMessages(orderId:string) { const db=await getDb(); return many<any>(db,'SELECT id,order_id AS orderId,sender_role AS senderRole,sender_name AS senderName,body,created_at AS createdAt FROM messages WHERE order_id=? ORDER BY created_at',[orderId]); }
+export type AuditEventInput = {
+  actorType: 'owner' | 'customer' | 'system';
+  actorId?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  details?: Record<string, unknown>;
+};
+
+export async function recordAuditEvent(event: AuditEventInput) {
+  const db = await getDb();
+  const details = JSON.stringify(event.details || {}).slice(0, 4000);
+  db.run(
+    'INSERT INTO audit_log (id,actor_type,actor_id,action,entity_type,entity_id,details,created_at) VALUES (?,?,?,?,?,?,?,?)',
+    [crypto.randomUUID(), event.actorType, event.actorId || null, event.action.slice(0, 100), event.entityType || null, event.entityId || null, details, new Date().toISOString()]
+  );
+  db.run('DELETE FROM audit_log WHERE id IN (SELECT id FROM audit_log ORDER BY created_at DESC LIMIT -1 OFFSET 10000)');
+  persist(db);
+}
+
+export async function listAuditEvents(limit = 100) {
+  const db = await getDb();
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  return many<any>(
+    db,
+    'SELECT id,actor_type AS actorType,actor_id AS actorId,action,entity_type AS entityType,entity_id AS entityId,details,created_at AS createdAt FROM audit_log ORDER BY created_at DESC LIMIT ?',
+    [safeLimit]
+  );
+}
+
 export async function listSupportThreads() { const db=await getDb(); return many<any>(db,'SELECT id,name,email,created_at AS createdAt,updated_at AS updatedAt FROM support_threads ORDER BY updated_at DESC',[]); }
 export async function createSupportThread(name:string,email:string,body:string) { const db=await getDb(); const id=crypto.randomUUID(); const token=crypto.randomBytes(32).toString('base64url'); const tokenHash=crypto.createHash('sha256').update(token).digest('hex'); const now=new Date().toISOString(); const expiresAt=Date.now()+30*24*60*60*1000; db.run('INSERT INTO support_threads (id,name,email,access_token_hash,access_expires_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[id,name,email,tokenHash,expiresAt,now,now]); db.run('INSERT INTO messages (id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,0)',[crypto.randomUUID(),id,'guest',name,body,now]); persist(db); return {id,token,expiresAt}; }
 export async function supportTokenIsValid(threadId:string,token?:string) { if(!token)return false; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); return Boolean(one<any>(db,'SELECT id FROM support_threads WHERE id=? AND access_token_hash=? AND access_expires_at>?',[threadId,hash,Date.now()])); }
