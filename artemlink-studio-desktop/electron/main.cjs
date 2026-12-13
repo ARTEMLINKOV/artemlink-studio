@@ -34,7 +34,7 @@ function persistServerSettings(next) {
   serverSettings = next;
 }
 function serverStatus() {
-  return { running: Boolean(serverProcess && !serverProcess.killed), pid: serverProcess?.pid || null, ...serverSettings };
+  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null), pid: serverProcess?.pid || null, ...serverSettings };
 }
 
 function serverLogFile() {
@@ -45,9 +45,9 @@ function writeServerLog(message) {
     const file = serverLogFile();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     if (fs.existsSync(file) && fs.statSync(file).size > 2 * 1024 * 1024) {
-      fs.writeFileSync(file, "[log truncated after 2 MB]\\n", { encoding: "utf8", mode: 0o600 });
+      fs.writeFileSync(file, "[log truncated after 2 MB]\n", { encoding: "utf8", mode: 0o600 });
     }
-    fs.appendFileSync(file, `[${new Date().toISOString()}] ${String(message)}\\n`, { encoding: "utf8", mode: 0o600 });
+    fs.appendFileSync(file, `[${new Date().toISOString()}] ${String(message)}\n`, { encoding: "utf8", mode: 0o600 });
   } catch (error) {
     console.error("[web] Не удалось записать журнал:", error);
   }
@@ -261,7 +261,7 @@ function startWebServer() {
       const details = readServerLogTail();
       dialog.showErrorBox(
         "Сервер остановлен",
-        `Веб-сервер завершил работу (код ${code}).\\n\\nПоследние сообщения журнала:\\n${details}\\n\\nПолный журнал: ${serverLogFile()}`
+        `Веб-сервер завершил работу (код ${code}).\n\nПоследние сообщения журнала:\n${details}\n\nПолный журнал: ${serverLogFile()}`
       );
     }
   });
