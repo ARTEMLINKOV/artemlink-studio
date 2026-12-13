@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -37,7 +37,8 @@ function serverStatus() {
   return { running: Boolean(serverProcess && !serverProcess.killed), pid: serverProcess?.pid || null, ...serverSettings };
 }
 
-ipcMain.handle("artemlink:choose-upload-folder", async () => {
+ipcMain.handle("artemlink:choose-upload-folder", async (event) => {
+  if (!isTrustedIpcSender(event)) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "Выбери папку для исходников и готовых версий",
     properties: ["openDirectory", "createDirectory"]
@@ -45,9 +46,10 @@ ipcMain.handle("artemlink:choose-upload-folder", async () => {
   if (result.canceled || !result.filePaths[0]) return null;
   return result.filePaths[0];
 });
-ipcMain.handle("artemlink:get-server-settings", () => ({ ...serverSettings }));
-ipcMain.handle("artemlink:get-server-status", () => serverStatus());
-ipcMain.handle("artemlink:save-server-settings", async (_event, input) => {
+ipcMain.handle("artemlink:get-server-settings", (event) => isTrustedIpcSender(event) ? ({ ...serverSettings }) : null);
+ipcMain.handle("artemlink:get-server-status", (event) => isTrustedIpcSender(event) ? serverStatus() : null);
+ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
+  if (!isTrustedIpcSender(event)) return { ok: false, message: "Недоверенный источник IPC-запроса." };
   const memoryMb = Number(input?.memoryMb);
   const cpuMode = input?.cpuMode;
   if (![768, 1024, 1536, 2048, 3072, 4096].includes(memoryMb) || !["eco", "balanced", "performance"].includes(cpuMode)) {
@@ -65,6 +67,24 @@ ipcMain.handle("artemlink:save-server-settings", async (_event, input) => {
 });
 const PORT = 3217;
 const HOST = "127.0.0.1";
+const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
+const SAFE_EXTERNAL_HOSTS = new Set([
+  "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
+  "youtube.com", "www.youtube.com", "youtu.be", "t.me", "telegram.me",
+  "soundcloud.com", "www.soundcloud.com", "vk.com", "www.vk.com",
+  "bandcamp.com", "www.bandcamp.com", "spotify.com", "open.spotify.com",
+  "music.apple.com"
+]);
+
+function isTrustedIpcSender(event) {
+  try {
+    return event.senderFrame === event.sender.mainFrame && new URL(event.senderFrame.url).origin === TRUSTED_APP_ORIGIN;
+  } catch { return false; }
+}
+function isLocalAppUrl(value) {
+  try { return new URL(value).origin === TRUSTED_APP_ORIGIN; }
+  catch { return false; }
+}
 
 function runtimePaths() {
   if (app.isPackaged) {
@@ -241,8 +261,20 @@ async function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password && SAFE_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())) {
+        void shell.openExternal(parsed.toString());
+      }
+    } catch {}
     return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
+    if (!isLocalAppUrl(navigationUrl)) event.preventDefault();
+  });
+  mainWindow.webContents.on("will-redirect", (event, navigationUrl) => {
+    if (!isLocalAppUrl(navigationUrl)) event.preventDefault();
   });
 
   await waitForServer(`http://${HOST}:${PORT}`);
@@ -252,6 +284,8 @@ async function createWindow() {
 app.on("second-instance", () => showMainWindow());
 
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   try {
     loadServerSettings();
     createTray();
