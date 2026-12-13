@@ -16,6 +16,10 @@ extraResources:
       - "**/*"
   - from: build-tools/node.exe
     to: node.exe
+  - from: node_modules/next
+    to: web/node_modules/next
+    filter:
+      - "**/*"
 win:
   icon: assets/tray.ico
   target:
