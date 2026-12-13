@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { addUploads, consumeUploadToken, getUploadDestination, getOrderForCustomer } from '../../../../../lib/store';
+import { addUploads, consumeUploadToken, uploadTokenIsValid, removeUploads, getUploadDestination, getOrderForCustomer } from '../../../../../lib/store';
 import { isSameOriginRequest, getCustomerSession } from '../../../../../lib/auth';
 import { acquireUploadSlot, consumeRateLimit } from '../../../../../lib/rate-limit';
 import { readBoundedFormData } from '../../../../../lib/request-body';
@@ -93,7 +93,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       validated.push({ file, originalName, ext, bytes, mimeType });
     }
 
-    if (!(await consumeUploadToken(orderId, token))) {
+    if (!(await uploadTokenIsValid(orderId, token))) {
       return NextResponse.json({ error: 'Ссылка на загрузку недействительна или уже использована.' }, { status: 403 });
     }
 
@@ -126,6 +126,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         });
       }
       await addUploads(records);
+      if (!(await consumeUploadToken(orderId, token))) {
+        await removeUploads(records.map(record => record.id));
+        await Promise.all(writtenPaths.map(filePath => fs.rm(filePath, { force: true }).catch(() => undefined)));
+        return NextResponse.json({ error: 'Ссылка на загрузку уже использована. Обнови заказ и повтори попытку.' }, { status: 403 });
+      }
     } catch (error) {
       await Promise.all(writtenPaths.map(filePath => fs.rm(filePath, { force: true }).catch(() => undefined)));
       throw error;
