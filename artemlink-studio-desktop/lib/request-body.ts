@@ -44,3 +44,39 @@ export async function readBoundedFormData(request: Request, maxBytes: number): P
     try { reader.releaseLock(); } catch {}
   }
 }
+
+export type BoundedJsonResult = {
+  data: unknown | null;
+  tooLarge: boolean;
+};
+
+export async function readBoundedJson(request: Request, maxBytes: number): Promise<BoundedJsonResult> {
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > maxBytes) return { data: null, tooLarge: true };
+  if (!request.body) return { data: null, tooLarge: false };
+
+  const reader = request.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { data: null, tooLarge: true };
+      }
+      chunks.push(Buffer.from(value));
+    }
+    try {
+      return { data: JSON.parse(Buffer.concat(chunks, total).toString('utf8')), tooLarge: false };
+    } catch {
+      return { data: null, tooLarge: false };
+    }
+  } catch {
+    return { data: null, tooLarge: false };
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+}
