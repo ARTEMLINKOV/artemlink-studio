@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../../lib/store';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -99,5 +100,6 @@ export async function POST(request: Request, context: { params: Promise<{id:stri
     return NextResponse.json({ error: 'Не удалось сохранить версию в базе данных.' }, { status: 500 });
   }
 
+  await recordAuditEvent({ actorType: 'owner', action: 'order.version.uploaded', entityType: 'order', entityId: orderId, details: { versionId: version.id, size: version.size } });
   return NextResponse.json({ ok: true, version: { id: version.id, label, originalName, size: version.size, createdAt: version.createdAt } }, { status: 201 });
 }
