@@ -24,6 +24,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   const { id } = await context.params;
   const storedFiles = await getOrderStoredFiles(id);
   if (!(await removeOrder(id))) return NextResponse.json({ error: 'Заказ не найден.' }, { status: 404 });
+  await recordAuditEvent({ actorType: 'owner', action: 'order.deleted', entityType: 'order', entityId: id, details: { fileCount: storedFiles.length } });
   const dataDir = process.env.ARTEMLINK_DATA_DIR || path.join(process.cwd(), '.artemlink-data');
   await Promise.all(storedFiles.map(file => fs.rm(path.isAbsolute(file) ? file : path.resolve(dataDir, 'uploads', file), { force: true }).catch(error => console.error('[order-delete] Could not remove stored file:', error))));
   return NextResponse.json({ ok: true });
