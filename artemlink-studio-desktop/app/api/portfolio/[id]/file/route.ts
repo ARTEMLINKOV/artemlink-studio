@@ -1,3 +1,4 @@
+import { consumeRateLimit } from '../../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,6 +29,9 @@ function rangeFor(header: string | null, size: number): { start: number; end: nu
 }
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const rate = consumeRateLimit(request, 'portfolio-audio-download', 120, 15 * 60 * 1000);
+  if (rate.limited) return NextResponse.json({ error: 'Слишком много прослушиваний. Попробуй позже.' }, { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } });
+
   const { id } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Файл не найден.' }, { status: 404 });
 
