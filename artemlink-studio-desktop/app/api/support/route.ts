@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../lib/store';
 import { readBoundedJson } from '../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createSupportThread, listSupportThreads } from '../../../lib/store';
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
   }
 
   const thread = await createSupportThread(name, email, message);
+  await recordAuditEvent({ actorType: 'system', action: 'support.thread.created', entityType: 'support', entityId: thread.id });
   const response = NextResponse.json(
     { ok: true, threadId: thread.id, message: 'Обращение создано. Сохрани этот браузер: переписка привязана к защищённой сессии.' },
     { status: 201 }
