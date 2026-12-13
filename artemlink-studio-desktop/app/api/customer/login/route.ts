@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { authenticateCustomer, createCustomerSession } from '../../../../lib/store';
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
   if (!customer) return NextResponse.json({ error: 'Неверный e-mail или пароль.' }, { status: 401 });
 
   resetRateLimit(request, 'customer-login');
+  await recordAuditEvent({ actorType: 'customer', actorId: customer.id, action: 'customer.login.success' });
   const session = await createCustomerSession(customer.id);
   const response = NextResponse.json({ ok: true, customer });
   response.cookies.set(CUSTOMER_COOKIE_NAME, session.token, customerSessionCookieOptions(session.expiresAt));
