@@ -1,3 +1,4 @@
+import { readBoundedJson } from '../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { addCustomerOrder, listOrders, listUploadsForOrder } from '../../../lib/store';
 import { getOwnerSession, getCustomerSession, isSameOriginRequest } from '../../../lib/auth';
@@ -15,7 +16,9 @@ export async function POST(request: Request) {
   if (!customer) return NextResponse.json({ error: 'Создай аккаунт или войди, чтобы оформить заказ.' }, { status: 401 });
   const rate = consumeRateLimit(request, 'customer-order-create', 5, 60 * 60 * 1000);
   if (rate.limited) return NextResponse.json({ error: 'Слишком много заказов. Попробуй позже.' }, { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } });
-  const body = await request.json().catch(() => null); const fields = ['name', 'email', 'country', 'service', 'track', 'brief'] as const;
+  const parsedBody = await readBoundedJson(request, 16384);
+  if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const body = parsedBody.data as any; const fields = ['name', 'email', 'country', 'service', 'track', 'brief'] as const;
   if (!body || fields.some(k => typeof body[k] !== 'string' || body[k].trim().length === 0 && k !== 'brief')) return NextResponse.json({ error: 'Заполни обязательные поля.' }, { status: 400 });
   const input = Object.fromEntries(fields.map(k => [k, String(body[k]).trim().slice(0, k === 'brief' ? 5000 : 300)])) as Record<typeof fields[number], string>;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return NextResponse.json({ error: 'Проверь адрес электронной почты.' }, { status: 400 });
