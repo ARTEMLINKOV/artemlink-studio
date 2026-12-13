@@ -31,10 +31,14 @@ jobs:
           if (!(Test-Path (Join-Path $temp "artemlink-studio-desktop/package.json"))) {
             throw "Archive structure is not the expected v0.7.1 project."
           }
-          Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
-          Copy-Item -Path (Join-Path $temp "*") -Destination "." -Recurse -Force
-          if (!(Test-Path ".github/workflows/build-windows.yml")) {
-            throw "Restored Windows build workflow is missing."
+          # Keep the existing workflow directory: the GitHub App token cannot
+          # modify workflow files. Replace all other root content from the archive.
+          Get-ChildItem -Force | Where-Object { $_.Name -notin @(".git", ".github") } | Remove-Item -Recurse -Force
+          Get-ChildItem -Force $temp | Where-Object { $_.Name -ne ".github" } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination "." -Recurse -Force
+          }
+          if (!(Test-Path ".github/workflows/main.yml")) {
+            throw "Existing Windows build workflow is missing."
           }
 
       - name: Commit clean project structure to main
@@ -50,8 +54,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "26.15.0"
-          cache: npm
-          cache-dependency-path: artemlink-studio-desktop/package-lock.json
 
       - name: Install dependencies
         working-directory: artemlink-studio-desktop
