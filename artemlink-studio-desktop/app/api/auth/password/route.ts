@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { NextResponse } from 'next/server';
 import { createSession, getOwner, hashPassword, updateOwnerPassword, verifyPassword } from '../../../../lib/store';
 import { COOKIE_NAME, getOwnerSession, isSameOriginRequest, sessionCookieOptions } from '../../../../lib/auth';
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
 
   try {
     const changed = await updateOwnerPassword(hashPassword(newPassword));
+    await recordAuditEvent({ actorType: 'owner', action: 'owner.password.changed' });
     if (!changed) return NextResponse.json({ error: 'Учётная запись владельца не найдена.' }, { status: 404 });
 
     // Password rotation revokes every existing owner session, then creates one fresh session here.
