@@ -11,7 +11,7 @@ import {
   listPortfolio,
   getPortfolioStoredFiles
 } from '../../../../lib/store';
-import { consumeRateLimit } from '../../../../lib/rate-limit';
+import { acquireUploadSlot, consumeRateLimit } from '../../../../lib/rate-limit';
 import { readBoundedFormData, readBoundedJson } from '../../../../lib/request-body';
 
 export const runtime = 'nodejs';
@@ -76,6 +76,10 @@ export async function POST(request: Request) {
   const rate = allowedChange(request);
   if (rate.limited) return rateLimitedResponse(rate.retryAfterSeconds);
 
+  const releaseSlot = acquireUploadSlot();
+  if (!releaseSlot) return NextResponse.json({ error: 'Сейчас обрабатывается другая загрузка. Попробуй через минуту.' }, { status: 503, headers: { 'Retry-After': '60' } });
+
+  try {
   const parsed = await readBoundedFormData(request, MAX_BODY);
   if (parsed.tooLarge) return NextResponse.json({ error: 'Общий размер файлов портфолио не должен превышать 200 МБ.' }, { status: 413 });
   if (!parsed.formData) return NextResponse.json({ error: 'Не удалось прочитать данные формы.' }, { status: 400 });
@@ -115,8 +119,10 @@ export async function POST(request: Request) {
     console.error('[portfolio] Failed to create sample:', error);
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Ошибка сохранения.' }, { status: 400 });
   }
+  } finally {
+    releaseSlot();
+  }
 }
-
 export async function PATCH(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник.' }, { status: 403 });
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
@@ -124,6 +130,11 @@ export async function PATCH(request: Request) {
   const rate = allowedChange(request);
   if (rate.limited) return rateLimitedResponse(rate.retryAfterSeconds);
 
+  const isMultipart = (request.headers.get('content-type') || '').includes('multipart/form-data');
+  const releaseSlot = isMultipart ? acquireUploadSlot() : null;
+  if (isMultipart && !releaseSlot) return NextResponse.json({ error: 'Сейчас обрабатывается другая загрузка. Попробуй через минуту.' }, { status: 503, headers: { 'Retry-After': '60' } });
+
+  try {
   let body: any;
   let originalPath: string | null = null;
   let mixedPath: string | null = null;
@@ -198,8 +209,10 @@ export async function PATCH(request: Request) {
     console.error('[portfolio] Failed to update sample:', error);
     return NextResponse.json({ error: 'Не удалось обновить пример портфолио.' }, { status: 500 });
   }
+  } finally {
+    releaseSlot?.();
+  }
 }
-
 export async function DELETE(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник.' }, { status: 403 });
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
