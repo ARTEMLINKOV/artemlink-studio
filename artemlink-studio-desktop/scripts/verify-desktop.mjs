@@ -6,20 +6,43 @@ import { spawn } from "node:child_process";
 
 const root = process.cwd();
 const resources = path.join(root, "dist", "win-unpacked", "resources");
-const web = path.join(resources, "web");
+const sourceWeb = path.join(resources, "web");
 const node = path.join(resources, "node.exe");
+
+if (!fs.existsSync(node) || !fs.existsSync(path.join(sourceWeb, "server.js"))) {
+  throw new Error("Packaged Node.js runtime or standalone server is missing.");
+}
+
+// Run the smoke test from an isolated directory outside the repository.
+// This prevents Node's upward module resolution from accidentally finding
+// dependencies in the CI checkout and masking missing installer files.
+const isolatedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "artemlink-packaged-runtime-"));
+const web = path.join(isolatedRoot, "web");
+fs.cpSync(sourceWeb, web, { recursive: true, dereference: true });
 const server = path.join(web, "server.js");
 const wasm = path.join(web, "sql-wasm.wasm");
-const nextPackage = path.join(web, "node_modules", "next", "package.json");
-
-for (const required of [node, server, wasm, nextPackage]) {
-  if (!fs.existsSync(required)) throw new Error(`Packaged runtime file is missing: ${required}`);
+const requiredPackages = [
+  "next/package.json",
+  "styled-jsx/package.json",
+  "client-only/package.json",
+  "sql.js/package.json"
+];
+for (const packagePath of requiredPackages) {
+  const fullPath = path.join(web, "node_modules", ...packagePath.split("/"));
+  if (!fs.existsSync(fullPath)) {
+    fs.rmSync(isolatedRoot, { recursive: true, force: true });
+    throw new Error(`Packaged runtime dependency is missing: ${packagePath}`);
+  }
+}
+if (!fs.existsSync(wasm)) {
+  fs.rmSync(isolatedRoot, { recursive: true, force: true });
+  throw new Error("Packaged sql-wasm.wasm is missing.");
 }
 
 const requireFromServer = (await import("node:module")).createRequire(server);
-requireFromServer.resolve("next");
-requireFromServer.resolve("styled-jsx/package.json");
-requireFromServer.resolve("sql.js");
+for (const packagePath of requiredPackages) {
+  requireFromServer.resolve(packagePath);
+}
 
 const port = await new Promise((resolve, reject) => {
   const listener = net.createServer();
@@ -30,7 +53,8 @@ const port = await new Promise((resolve, reject) => {
   });
 });
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "artemlink-studio-smoke-"));
+const dataDir = path.join(isolatedRoot, "data");
+fs.mkdirSync(dataDir, { recursive: true });
 const child = spawn(node, [server], {
   cwd: web,
   windowsHide: true,
@@ -105,7 +129,7 @@ try {
   }
   await jsResponse.arrayBuffer();
 
-  console.log("Packaged Windows runtime smoke test passed: Next.js and styled-jsx resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
+  console.log("Packaged Windows runtime smoke test passed from an isolated copy: all required runtime packages resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
@@ -114,5 +138,5 @@ try {
       new Promise(resolve => setTimeout(resolve, 5000))
     ]);
   }
-  fs.rmSync(dataDir, { recursive: true, force: true });
+  fs.rmSync(isolatedRoot, { recursive: true, force: true });
 }
