@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
-  if (name.length < 2 || !/^\\S+@\\S+\\.\\S+$/.test(email) || password.length < 10 || password.length > 200) {
+  if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || password.length < 10 || password.length > 200) {
     return NextResponse.json({ error: 'Укажи имя, корректный e-mail и пароль не короче 10 символов.' }, { status: 400 });
   }
 
