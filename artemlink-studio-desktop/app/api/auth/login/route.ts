@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createSession, getOwner, verifyPassword } from '../../../../lib/store';
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   }
 
   resetRateLimit(request, 'owner-login');
+  await recordAuditEvent({ actorType: 'owner', action: 'owner.login.success' });
   const session = await createSession();
   const response = NextResponse.json({ ok: true });
   response.cookies.set(COOKIE_NAME, session.token, sessionCookieOptions(session.expiresAt));
