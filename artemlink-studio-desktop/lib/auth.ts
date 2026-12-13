@@ -10,9 +10,21 @@ export async function isSameOriginRequest() {
   const h = await headers();
   const origin = h.get('origin');
   if (!origin) return false;
-  const host = h.get('host');
+
+  const host = (h.get('x-forwarded-host') || h.get('host') || '').split(',')[0].trim().toLowerCase();
   if (!host) return false;
-  try { return new URL(origin).host === host; } catch { return false; }
+
+  // Cloudflare Tunnel forwards the visitor's original scheme in X-Forwarded-Proto.
+  // The local Electron server is plain HTTP, so request.url alone is not authoritative.
+  const forwardedProto = (h.get('x-forwarded-proto') || 'http').split(',')[0].trim().toLowerCase();
+  if (forwardedProto !== 'http' && forwardedProto !== 'https') return false;
+
+  try {
+    const originUrl = new URL(origin);
+    return originUrl.host.toLowerCase() === host && originUrl.protocol === `${forwardedProto}:`;
+  } catch {
+    return false;
+  }
 }
 export function sessionCookieOptions(expiresAt: number) {
   return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/', expires: new Date(expiresAt) };
