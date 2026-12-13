@@ -319,6 +319,25 @@ async function createWindow() {
     }
   });
 
+  // Persist renderer diagnostics so blank/non-interactive UI failures can be
+  // diagnosed from the user's server log without opening DevTools.
+  mainWindow.webContents.on("console-message", (_event, details) => {
+    const level = details?.level ?? "unknown";
+    const message = String(details?.message ?? "").slice(0, 2000);
+    if (level === "error" || level === "warning") {
+      writeServerLog(`RENDERER ${level}: ${message} (line=${details?.lineNumber ?? "?"}; source=${String(details?.sourceId ?? "").slice(0, 500)})`);
+    }
+  });
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    writeServerLog(`RENDERER LOAD FAILED: code=${errorCode}; description=${errorDescription}; mainFrame=${Boolean(isMainFrame)}; url=${String(validatedURL).slice(0, 1000)}`);
+  });
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    writeServerLog(`RENDERER PROCESS GONE: reason=${details?.reason ?? "unknown"}; exitCode=${details?.exitCode ?? "unknown"}`);
+  });
+  mainWindow.webContents.on("did-finish-load", () => {
+    writeServerLog(`RENDERER PAGE LOADED: ${mainWindow?.webContents.getURL() || "unknown"}`);
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const parsed = new URL(url);
