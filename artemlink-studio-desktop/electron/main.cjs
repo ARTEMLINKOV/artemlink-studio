@@ -82,7 +82,7 @@ ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
     return { ok: false, message: "Недопустимые параметры сервера." };
   }
   persistServerSettings({ memoryMb, cpuMode });
-  if (serverProcess && !serverProcess.killed) {
+  if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) {
     await stopWebServer();
     stopping = false;
     startWebServer();
@@ -129,7 +129,7 @@ function runtimePaths() {
 
 function updateTrayMenu() {
   if (!tray) return;
-  const serverIsRunning = Boolean(serverProcess && !serverProcess.killed);
+  const serverIsRunning = Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null);
   const menu = Menu.buildFromTemplate([
     {
       label: "Открыть ARTEMLINK STUDIO",
@@ -177,7 +177,7 @@ function quitApplication() {
   if (isQuitting) return;
   isQuitting = true;
   stopping = true;
-  if (serverProcess && !serverProcess.killed) {
+  if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) {
     serverProcess.kill();
     serverProcess = null;
   }
@@ -190,7 +190,7 @@ function quitApplication() {
 
 function stopWebServer() {
   stopping = true;
-  if (!serverProcess || serverProcess.killed) { serverProcess = null; return Promise.resolve(); }
+  if (!serverProcess || serverProcess.exitCode !== null || serverProcess.signalCode !== null) { serverProcess = null; return Promise.resolve(); }
   const child = serverProcess;
   return new Promise(resolve => {
     child.once("exit", () => { if (serverProcess === child) serverProcess = null; updateTrayMenu(); resolve(); });
@@ -348,7 +348,7 @@ app.on("before-quit", () => {
   if (!isQuitting) {
     isQuitting = true;
     stopping = true;
-    if (serverProcess && !serverProcess.killed) serverProcess.kill();
+    if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) serverProcess.kill();
     serverProcess = null;
   }
 });
