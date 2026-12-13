@@ -52,6 +52,19 @@ child.stderr.on("data", append);
 
 try {
   const deadline = Date.now() + 45000;
+  const pageResponse = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(10000) });
+  if (!pageResponse.ok || !(pageResponse.headers.get("content-type") || "").includes("text/html")) {
+    throw new Error(`Packaged home page returned HTTP ${pageResponse.status}.`);
+  }
+  const csp = pageResponse.headers.get("content-security-policy") || "";
+  if (!/script-src[^;]*nonce-/.test(csp)) {
+    throw new Error("Packaged home page is missing the nonce-based Content-Security-Policy header.");
+  }
+  const html = await pageResponse.text();
+  if (!html.includes("ARTEMLINK STUDIO")) {
+    throw new Error("Packaged home page HTML does not contain the expected application title.");
+  }
+
   let response = null;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Packaged server exited early (code ${child.exitCode}).\\n${output}`);
