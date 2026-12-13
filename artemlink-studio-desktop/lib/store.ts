@@ -96,6 +96,22 @@ export async function createOwner(owner: Owner): Promise<boolean> {
   try { db.run('INSERT INTO owner (id,salt,password_hash,created_at) VALUES (1,?,?,?)', [owner.salt, owner.passwordHash, owner.createdAt]); persist(db); return true; }
   catch { return false; }
 }
+
+export async function updateOwnerPassword(credentials: { salt: string; passwordHash: string }): Promise<boolean> {
+  const db = await getDb();
+  if (!one<{ id: number }>(db, 'SELECT id FROM owner WHERE id=1')) return false;
+  db.run('BEGIN TRANSACTION');
+  try {
+    db.run('UPDATE owner SET salt=?, password_hash=? WHERE id=1', [credentials.salt, credentials.passwordHash]);
+    db.run('DELETE FROM sessions');
+    db.run('COMMIT');
+    persist(db);
+    return true;
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
 export async function createSession() {
   const db = await getDb(); const token = crypto.randomBytes(32).toString('base64url'); const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
   db.run('DELETE FROM sessions WHERE expires_at <= ?', [Date.now()]);
