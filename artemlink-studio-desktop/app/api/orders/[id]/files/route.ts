@@ -104,7 +104,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const dir = path.join(realRoot, orderId, 'sources');
     await fs.mkdir(dir, { recursive: true });
     const realDir = await fs.realpath(dir);
-    if (!realDir.startsWith(realRoot + path.sep)) {
+    const relativeDir = path.relative(realRoot, realDir);
+    if (!relativeDir || relativeDir === '..' || relativeDir.startsWith(`..${path.sep}`) || path.isAbsolute(relativeDir)) {
       return NextResponse.json({ error: 'Папка загрузки выходит за пределы выбранного хранилища.' }, { status: 400 });
     }
 
