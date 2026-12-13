@@ -285,6 +285,12 @@ export default function Home() {
       setNotice("Заполни имя, контактный e-mail и название проекта.");
       return;
     }
+    const uploadTotal = uploadFiles.reduce((sum, file) => sum + file.size, 0);
+    const allowedUpload = /\\.(wav|mp3|flac|aiff?|zip|rar|7z)$/i;
+    if (uploadFiles.length > 10 || uploadTotal > 200 * 1024 * 1024 || uploadFiles.some(file => file.size > 200 * 1024 * 1024 || !allowedUpload.test(file.name))) {
+      setNotice("Можно загрузить до 10 файлов, не более 200 МБ суммарно. Поддерживаются WAV, MP3, FLAC, AIFF и архивы ZIP/RAR/7Z.");
+      return;
+    }
     setNotice("Создаём заказ и загружаем файлы…");
     try {
       const response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, country, service, track, brief }) });
@@ -372,7 +378,7 @@ export default function Home() {
           <label>УСЛУГА<select value={service} onChange={e=>setService(e.target.value)}>{["Сведение","Сведение + мастеринг","Мастеринг","Дистрибуция","Комплексный релиз"].map(s=><option key={s}>{s}</option>)}</select></label>
           <label>НАЗВАНИЕ ПРОЕКТА / ТРЕКА<input value={track} onChange={e=>setTrack(e.target.value)} placeholder="Название трека или релиза"/></label>
           <label>ТЕХНИЧЕСКОЕ ЗАДАНИЕ<textarea value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Желаемое звучание, референсы, пожелания..." rows={5}/></label>
-          <label className="upload">ИСХОДНЫЕ ФАЙЛЫ<input type="file" multiple accept=".wav,.mp3,.aiff,.aif,.flac,.zip,.rar,.7z" onChange={e=>setUploadFiles(Array.from(e.target.files || []))} /><small>WAV, MP3, AIFF, FLAC или архивы. До 200 МБ на файл, до 500 МБ на заказ. Файлы хранятся в закрытой папке и доступны только владельцу.</small>{uploadFiles.length > 0 && <small className="selected-files">Выбрано файлов: {uploadFiles.length} · {(uploadFiles.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1)} МБ</small>}</label>
+          <label className="upload">ИСХОДНЫЕ ФАЙЛЫ<input type="file" multiple accept=".wav,.mp3,.aiff,.aif,.flac,.zip,.rar,.7z" onChange={e=>setUploadFiles(Array.from(e.target.files || []))} /><small>WAV, MP3, AIFF, FLAC или архивы. До 10 файлов и 200 МБ суммарно за одну загрузку. Файлы хранятся в закрытой папке и доступны только владельцу.</small>{uploadFiles.length > 0 && <small className="selected-files">Выбрано файлов: {uploadFiles.length} · {(uploadFiles.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1)} МБ</small>}</label>
           <div className="step-help"><b>ЧТО ДАЛЬШЕ?</b><p>1. Проверь контакты и файлы. 2. Мы уточним задачу и подтвердим стоимость и срок. 3. Ты получишь договор с конкретными условиями. 4. После согласования и оплаты заказ перейдёт в работу.</p></div>
           <button className="primary-btn" disabled={!customer} onClick={createOrder}>Отправить заявку на расчёт ↗</button>
           {notice && <p className="notice">{notice}</p>}
