@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../../lib/store';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -131,6 +132,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         await Promise.all(writtenPaths.map(filePath => fs.rm(filePath, { force: true }).catch(() => undefined)));
         return NextResponse.json({ error: 'Ссылка на загрузку уже использована. Обнови заказ и повтори попытку.' }, { status: 403 });
       }
+      await recordAuditEvent({ actorType: 'customer', actorId: customer.id, action: 'order.source.uploaded', entityType: 'order', entityId: orderId, details: { fileCount: records.length, totalBytes: records.reduce((sum, item) => sum + item.size, 0) } });
     } catch (error) {
       await Promise.all(writtenPaths.map(filePath => fs.rm(filePath, { force: true }).catch(() => undefined)));
       throw error;
