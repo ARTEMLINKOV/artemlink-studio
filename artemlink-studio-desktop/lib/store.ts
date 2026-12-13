@@ -57,9 +57,16 @@ async function getDb(): Promise<Database> {
     if (fs.existsSync(legacyFile) && !one(db, 'SELECT id FROM owner WHERE id=1')) {
       try {
         const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as { owner?: Owner; sessions?: Array<{tokenHash:string;expiresAt:number}>; orders?: Array<Omit<Order,'uploadToken'>> };
-        if (legacy.owner) db.run('INSERT OR IGNORE INTO owner (id,salt,password_hash,created_at) VALUES (1,?,?,?)', [legacy.owner.salt, legacy.owner.passwordHash, legacy.owner.createdAt]);
-        for (const session of legacy.sessions || []) db.run('INSERT OR IGNORE INTO sessions (token_hash,expires_at) VALUES (?,?)', [session.tokenHash, session.expiresAt]);
-        for (const order of legacy.orders || []) db.run('INSERT OR IGNORE INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,crypto.createHash('sha256').update(crypto.randomBytes(32).toString('base64url')).digest('hex')]);
+        db.run('BEGIN TRANSACTION');
+        try {
+          if (legacy.owner) db.run('INSERT OR IGNORE INTO owner (id,salt,password_hash,created_at) VALUES (1,?,?,?)', [legacy.owner.salt, legacy.owner.passwordHash, legacy.owner.createdAt]);
+          for (const session of legacy.sessions || []) db.run('INSERT OR IGNORE INTO sessions (token_hash,expires_at) VALUES (?,?)', [session.tokenHash, session.expiresAt]);
+          for (const order of legacy.orders || []) db.run('INSERT OR IGNORE INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,crypto.createHash('sha256').update(crypto.randomBytes(32).toString('base64url')).digest('hex')]);
+          db.run('COMMIT');
+        } catch (error) {
+          try { db.run('ROLLBACK'); } catch {}
+          throw error;
+        }
       } catch (error) { console.error('Не удалось импортировать старое хранилище ARTEMLINK:', error); }
     }
     // Older builds stored one-time upload bearer tokens in plaintext. Convert them to SHA-256 hashes.
