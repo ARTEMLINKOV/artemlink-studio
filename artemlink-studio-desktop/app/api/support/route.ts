@@ -1,3 +1,4 @@
+import { readBoundedJson } from '../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createSupportThread, listSupportThreads } from '../../../lib/store';
 import { getOwnerSession, isSameOriginRequest } from '../../../lib/auth';
@@ -21,7 +22,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const parsedBody = await readBoundedJson(request, 16384);
+  if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const body = parsedBody.data as any;
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
   const email = typeof body?.email === 'string' ? body.email.trim().slice(0, 200) : '';
   const message = typeof body?.body === 'string' ? body.body.trim().slice(0, 3000) : '';
