@@ -18,6 +18,7 @@ for (const required of [node, server, wasm, nextPackage]) {
 
 const requireFromServer = (await import("node:module")).createRequire(server);
 requireFromServer.resolve("next");
+requireFromServer.resolve("styled-jsx/package.json");
 requireFromServer.resolve("sql.js");
 
 const port = await new Promise((resolve, reject) => {
@@ -104,7 +105,7 @@ try {
   }
   await jsResponse.arrayBuffer();
 
-  console.log("Packaged Windows runtime smoke test passed: Next.js resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
+  console.log("Packaged Windows runtime smoke test passed: Next.js and styled-jsx resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
