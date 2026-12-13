@@ -34,14 +34,15 @@ for (const packagePath of requiredPackages) {
     throw new Error(`Packaged runtime dependency is missing: ${packagePath}`);
   }
 }
+const requiredModules = ["next", "styled-jsx", "client-only", "sql.js"];
 if (!fs.existsSync(wasm)) {
   fs.rmSync(isolatedRoot, { recursive: true, force: true });
   throw new Error("Packaged sql-wasm.wasm is missing.");
 }
 
 const requireFromServer = (await import("node:module")).createRequire(server);
-for (const packagePath of requiredPackages) {
-  requireFromServer.resolve(packagePath);
+for (const moduleName of requiredModules) {
+  requireFromServer.resolve(moduleName);
 }
 
 const port = await new Promise((resolve, reject) => {
