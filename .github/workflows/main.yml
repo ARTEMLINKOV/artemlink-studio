@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -34,7 +34,13 @@ jobs:
           cache-dependency-path: artemlink-studio-desktop/package.json
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        shell: pwsh
+        run: |
+          if (Test-Path package-lock.json) {
+            npm ci --no-audit --no-fund
+          } else {
+            npm install --no-audit --no-fund
+          }
 
       - name: Apply compatible security updates
         run: npm audit fix --no-fund
@@ -42,6 +48,23 @@ jobs:
 
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
+
+      - name: Commit resolved npm lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if (git diff --cached --quiet) {
+            Write-Host "package-lock.json is already up to date."
+            exit 0
+          }
+          git commit -m "build: lock resolved npm dependencies"
+          git remote set-url origin "https://x-access-token:$env:GITHUB_TOKEN@github.com/$env:GITHUB_REPOSITORY.git"
+          git push origin HEAD:main
 
       - name: Build Windows installer
         run: npm run desktop:dist
