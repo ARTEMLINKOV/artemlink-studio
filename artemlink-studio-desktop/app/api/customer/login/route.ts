@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authenticateCustomer, createCustomerSession } from '../../../../lib/store';
 import { isSameOriginRequest, CUSTOMER_COOKIE_NAME, customerSessionCookieOptions } from '../../../../lib/auth';
-import { consumeRateLimit } from '../../../../lib/rate-limit';
+import { consumeRateLimit, resetRateLimit } from '../../../../lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   const customer = await authenticateCustomer(email, password);
   if (!customer) return NextResponse.json({ error: 'Неверный e-mail или пароль.' }, { status: 401 });
 
+  resetRateLimit(request, 'customer-login');
   const session = await createCustomerSession(customer.id);
   const response = NextResponse.json({ ok: true, customer });
   response.cookies.set(CUSTOMER_COOKIE_NAME, session.token, customerSessionCookieOptions(session.expiresAt));
