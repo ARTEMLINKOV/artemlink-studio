@@ -122,15 +122,30 @@ try {
     throw new Error("Packaged CSS asset could not be loaded.");
   }
   await cssResponse.arrayBuffer();
-  const jsPath = html.match(/src="([^"]+\.js[^"]*)"/)?.[1];
-  if (!jsPath) throw new Error("Packaged home page did not reference a JavaScript asset.");
-  const jsResponse = await fetch(new URL(jsPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`), { signal: AbortSignal.timeout(10000) });
-  if (!jsResponse.ok || !(jsResponse.headers.get("content-type") || "").includes("javascript")) {
-    throw new Error("Packaged JavaScript asset could not be loaded.");
+  const nonce = csp.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
+  if (!nonce) throw new Error("Could not extract the script nonce from the Content-Security-Policy header.");
+  const scriptTags = [...html.matchAll(/<script\\b([^>]*)>/gi)].map(match => match[1]);
+  const externalScripts = scriptTags
+    .map(attributes => ({
+      src: attributes.match(/\\bsrc="([^"]+)"/i)?.[1],
+      nonce: attributes.match(/\\bnonce="([^"]+)"/i)?.[1]
+    }))
+    .filter(script => script.src);
+  if (externalScripts.length === 0) throw new Error("Packaged home page did not reference external JavaScript assets.");
+  for (const script of externalScripts) {
+    if (script.nonce !== nonce) {
+      throw new Error(`JavaScript asset is missing the active CSP nonce: ${script.src}`);
+    }
+    const assetUrl = new URL(script.src.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`);
+    const jsResponse = await fetch(assetUrl, { signal: AbortSignal.timeout(10000) });
+    if (!jsResponse.ok || !(jsResponse.headers.get("content-type") || "").includes("javascript")) {
+      throw new Error(`Packaged JavaScript asset failed to load (HTTP ${jsResponse.status}): ${assetUrl.pathname}`);
+    }
+    const js = await jsResponse.text();
+    if (!js || js.length < 100) throw new Error(`Packaged JavaScript asset is unexpectedly empty: ${assetUrl.pathname}`);
   }
-  await jsResponse.arrayBuffer();
 
-  console.log("Packaged Windows runtime smoke test passed from an isolated copy: all required runtime packages resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
+  console.log("Packaged Windows runtime smoke test passed from an isolated copy: all required runtime packages resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered, every external JavaScript chunk loaded, and each script carried the active CSP nonce.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
