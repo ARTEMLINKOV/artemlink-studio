@@ -1,4 +1,4 @@
-import { readBoundedJson } from '../../../../../lib/request-body';
+import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server'; import { cookies } from 'next/headers'; import { getOwnerSession,isSameOriginRequest } from '../../../../lib/auth'; import { listSupportMessages,addSupportReply,supportTokenIsValid,getSupportThread } from '../../../../lib/store'; import { consumeRateLimit } from '../../../../lib/rate-limit';
 export const runtime='nodejs';
 export async function GET(_r:Request,c:{params:Promise<{id:string}>}){const {id}=await c.params;const owner=await getOwnerSession();const jar=await cookies();const token=jar.get(`artemlink_support_${id}`)?.value;if(!owner&&!(await supportTokenIsValid(id,token)))return NextResponse.json({error:'Нет доступа к переписке.'},{status:403});return NextResponse.json({thread:await getSupportThread(id),messages:await listSupportMessages(id)});}
