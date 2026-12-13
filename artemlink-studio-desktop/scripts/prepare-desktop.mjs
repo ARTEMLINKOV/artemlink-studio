@@ -14,17 +14,21 @@ if (!fs.existsSync(path.join(standalone, "server.js"))) {
   throw new Error("Не найден .next/standalone/server.js. Сначала выполните next build.");
 }
 fs.mkdirSync(path.dirname(staticTarget), { recursive: true });
-// Next standalone tracing can omit the Next.js runtime package even though server.js requires it.
-// Bundle the exact locked package into the standalone runtime before Electron packaging.
-if (!fs.existsSync(path.join(nextTarget, "package.json"))) {
-  if (!fs.existsSync(path.join(nextSource, "package.json"))) {
-    throw new Error("Не найден установленный пакет next в node_modules. Выполните npm ci.");
-  }
-  fs.mkdirSync(path.dirname(nextTarget), { recursive: true });
-  fs.cpSync(nextSource, nextTarget, { recursive: true, dereference: true });
+// Windows standalone output may expose node_modules entries through junctions.
+// Junctions can point back into the build workspace and are not portable in an installer.
+// Replace any traced entry with a real, dereferenced copy from the locked installation.
+if (!fs.existsSync(path.join(nextSource, "package.json"))) {
+  throw new Error("Не найден установленный пакет next в node_modules. Выполните npm ci.");
 }
-if (!fs.existsSync(path.join(nextTarget, "package.json"))) {
-  throw new Error("Пакет next не попал во встроенную standalone-сборку.");
+fs.rmSync(nextTarget, { recursive: true, force: true });
+fs.mkdirSync(path.dirname(nextTarget), { recursive: true });
+fs.cpSync(nextSource, nextTarget, { recursive: true, dereference: true, verbatimSymlinks: false });
+const nextStat = fs.lstatSync(nextTarget);
+const nextRealPath = fs.realpathSync(nextTarget);
+const relativeNextPath = path.relative(standalone, nextRealPath);
+if (nextStat.isSymbolicLink() || !fs.existsSync(path.join(nextTarget, "package.json")) ||
+    relativeNextPath.startsWith("..") || path.isAbsolute(relativeNextPath)) {
+  throw new Error("Next.js runtime не скопирован как самостоятельная папка внутрь standalone-сборки.");
 }
 if (fs.existsSync(staticSource)) fs.cpSync(staticSource, staticTarget, { recursive: true });
 if (fs.existsSync(publicSource)) fs.cpSync(publicSource, publicTarget, { recursive: true });
