@@ -89,13 +89,13 @@ try {
     throw new Error("Packaged home page HTML does not contain the expected application title.");
   }
 
-  const cssPath = html.match(/href="([^"]+\\.css[^"]*)"/)?.[1];
+  const cssPath = html.match(/href="([^"]+\.css[^"]*)"/)?.[1];
   if (!cssPath) throw new Error("Packaged home page did not reference a CSS asset.");
   const cssResponse = await fetch(new URL(cssPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`));
   if (!cssResponse.ok || !(cssResponse.headers.get("content-type") || "").includes("text/css")) {
     throw new Error("Packaged CSS asset could not be loaded.");
   }
-  const jsPath = html.match(/src="([^"]+\\.js[^"]*)"/)?.[1];
+  const jsPath = html.match(/src="([^"]+\.js[^"]*)"/)?.[1];
   if (!jsPath) throw new Error("Packaged home page did not reference a JavaScript asset.");
   const jsResponse = await fetch(new URL(jsPath.replace(/&amp;/g, "&"), `http://127.0.0.1:${port}`));
   if (!jsResponse.ok || !(jsResponse.headers.get("content-type") || "").includes("javascript")) {
