@@ -8,7 +8,7 @@ Security fixes are applied to the latest code on the `main` branch. Older instal
 
 Please do not publish exploit details in a public issue.
 
-Use GitHub's **Report a vulnerability** action in the repository's Security tab to create a private vulnerability report. Include the affected version or commit, impact, and reproducible steps where possible.
+If private vulnerability reporting is enabled, use GitHub's **Report a vulnerability** action in the repository's Security tab. If that option is unavailable, contact the repository owner through a private channel; do not post exploit details publicly. Include the affected version or commit, impact, and reproducible steps where possible.
 
 Do not include real customer names, email addresses, audio files, passwords, session cookies, API tokens, or database files in a report.
 
