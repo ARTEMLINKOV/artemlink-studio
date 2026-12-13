@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createOwner, getOwner, hashPassword } from '../../../../lib/store';
@@ -16,5 +17,6 @@ export async function POST(request: Request) {
   if (password.length < 12 || password.length > 200) return NextResponse.json({ error: 'Пароль должен содержать от 12 до 200 символов.' }, { status: 400 });
   const owner = { ...hashPassword(password), createdAt: new Date().toISOString() };
   if (!(await createOwner(owner))) return NextResponse.json({ error: 'Учётная запись уже создана.' }, { status: 409 });
+  await recordAuditEvent({ actorType: 'owner', action: 'owner.account.created' });
   return NextResponse.json({ ok: true });
 }
