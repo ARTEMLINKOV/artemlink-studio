@@ -8,7 +8,7 @@
     "build": "next build",
     "prepare:desktop": "node scripts/prepare-desktop.mjs",
     "desktop:dev": "npm run build && npm run prepare:desktop && electron .",
-    "desktop:dist": "node scripts/ensure-windows-node.mjs && npm run build && npm run prepare:desktop && electron-builder --win nsis",
+    "desktop:dist": "node scripts/ensure-windows-node.mjs && npm run build && npm run prepare:desktop && electron-builder --win nsis --publish never",
     "start": "next start"
   },
   "dependencies": {
