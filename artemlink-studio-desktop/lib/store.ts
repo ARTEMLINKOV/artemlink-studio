@@ -134,7 +134,21 @@ export async function updateOrder(id: string, status: OrderStatus) {
   if (row) persist(db); return row;
 }
 export async function removeOrder(id: string) {
-  const db = await getDb(); db.run('DELETE FROM orders WHERE id=?', [id]); persist(db); return db.getRowsModified() > 0;
+  const db = await getDb();
+  if (!one<{ id: string }>(db, 'SELECT id FROM orders WHERE id=?', [id])) return false;
+  db.run('BEGIN TRANSACTION');
+  try {
+    // messages do not have a foreign-key cascade because support messages use the same table.
+    db.run('DELETE FROM messages WHERE order_id=?', [id]);
+    db.run('DELETE FROM orders WHERE id=?', [id]);
+    const removed = db.getRowsModified() > 0;
+    db.run('COMMIT');
+    persist(db);
+    return removed;
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
 }
 export async function listOrders() {
   const db = await getDb();
