@@ -77,7 +77,8 @@ export async function POST(request: Request, context: { params: Promise<{id:stri
   const dir = path.join(realRoot, orderId, 'versions');
   await fs.mkdir(dir, { recursive: true });
   const realDir = await fs.realpath(dir);
-  if (!realDir.startsWith(realRoot + path.sep)) return NextResponse.json({ error: 'Папка загрузки выходит за пределы выбранного хранилища.' }, { status: 400 });
+  const relativeDir = path.relative(realRoot, realDir);
+  if (!relativeDir || relativeDir === '..' || relativeDir.startsWith(`..${path.sep}`) || path.isAbsolute(relativeDir)) return NextResponse.json({ error: 'Папка загрузки выходит за пределы выбранного хранилища.' }, { status: 400 });
 
   const storedPath = path.join(realDir, `${crypto.randomUUID()}${ext}`);
   await fs.writeFile(storedPath, bytes, { flag: 'wx', mode: 0o600 });
