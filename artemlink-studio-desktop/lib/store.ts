@@ -59,8 +59,16 @@ async function getDb(): Promise<Database> {
         const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as { owner?: Owner; sessions?: Array<{tokenHash:string;expiresAt:number}>; orders?: Array<Omit<Order,'uploadToken'>> };
         if (legacy.owner) db.run('INSERT OR IGNORE INTO owner (id,salt,password_hash,created_at) VALUES (1,?,?,?)', [legacy.owner.salt, legacy.owner.passwordHash, legacy.owner.createdAt]);
         for (const session of legacy.sessions || []) db.run('INSERT OR IGNORE INTO sessions (token_hash,expires_at) VALUES (?,?)', [session.tokenHash, session.expiresAt]);
-        for (const order of legacy.orders || []) db.run('INSERT OR IGNORE INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,crypto.randomBytes(32).toString('base64url')]);
+        for (const order of legacy.orders || []) db.run('INSERT OR IGNORE INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,crypto.createHash('sha256').update(crypto.randomBytes(32).toString('base64url')).digest('hex')]);
       } catch (error) { console.error('Не удалось импортировать старое хранилище ARTEMLINK:', error); }
+    }
+    // Older builds stored one-time upload bearer tokens in plaintext. Convert them to SHA-256 hashes.
+    const existingUploadTokens = many<{ id: string; uploadToken: string }>(db, 'SELECT id,upload_token AS uploadToken FROM orders');
+    for (const row of existingUploadTokens) {
+      if (row.uploadToken && !/^[a-f0-9]{64}$/i.test(row.uploadToken)) {
+        const tokenHash = crypto.createHash('sha256').update(row.uploadToken).digest('hex');
+        db.run('UPDATE orders SET upload_token=? WHERE id=?', [tokenHash, row.id]);
+      }
     }
     persist(db);
     return db;
@@ -134,20 +142,30 @@ export async function deleteSession(token?: string) {
   db.run('DELETE FROM sessions WHERE token_hash=?', [hash]); persist(db);
 }
 export async function addOrder(input: Omit<Order, 'id' | 'status' | 'createdAt' | 'uploadToken'>) {
-  const db = await getDb(); const order: Order = { ...input, id: crypto.randomUUID(), uploadToken: crypto.randomBytes(32).toString('base64url'), status: 'Новый', createdAt: new Date().toISOString() };
-  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id, order.name, order.email, order.country, order.service, order.track, order.brief, order.status, order.createdAt, order.uploadToken]); persist(db); return order;
+  const db = await getDb();
+  const token = crypto.randomBytes(32).toString('base64url');
+  const order: Order = { ...input, id: crypto.randomUUID(), uploadToken: token, status: 'Новый', createdAt: new Date().toISOString() };
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token) VALUES (?,?,?,?,?,?,?,?,?,?)', [order.id, order.name, order.email, order.country, order.service, order.track, order.brief, order.status, order.createdAt, tokenHash]);
+  persist(db);
+  return order;
 }
 export async function consumeUploadToken(orderId: string, token: string) {
+  if (!token || token.length > 128) return false;
   const db = await getDb();
-  const found = one<{ id: string }>(db, 'SELECT id FROM orders WHERE id=? AND upload_token=?', [orderId, token]);
-  if (!found) return false;
-  db.run('UPDATE orders SET upload_token=? WHERE id=?', [crypto.randomBytes(32).toString('base64url'), orderId]);
-  persist(db);
-  return true;
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const nextTokenHash = crypto.createHash('sha256').update(crypto.randomBytes(32).toString('base64url')).digest('hex');
+  db.run('UPDATE orders SET upload_token=? WHERE id=? AND upload_token=?', [nextTokenHash, orderId, tokenHash]);
+  const consumed = db.getRowsModified() === 1;
+  if (consumed) persist(db);
+  return consumed;
 }
 export async function updateOrder(id: string, status: OrderStatus) {
-  const db = await getDb(); db.run('UPDATE orders SET status=? WHERE id=?', [status, id]); const row = one<Order>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,upload_token AS uploadToken FROM orders WHERE id=?', [id]);
-  if (row) persist(db); return row;
+  const db = await getDb();
+  db.run('UPDATE orders SET status=? WHERE id=?', [status, id]);
+  const row = one<Omit<Order, 'uploadToken'>>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt FROM orders WHERE id=?', [id]);
+  if (row) persist(db);
+  return row;
 }
 export async function removeOrder(id: string) {
   const db = await getDb();
@@ -236,8 +254,13 @@ export async function listCustomerOrders(customerId: string) {
   const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
 }
 export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdAt'|'uploadToken'> & { userId: string }) {
-  const db=await getDb(); const order: Order={...input,id:crypto.randomUUID(),uploadToken:crypto.randomBytes(32).toString('base64url'),status:'Новый',createdAt:new Date().toISOString(),paymentStatus:'Ожидает оплаты'};
-  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token,user_id,payment_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,order.uploadToken,input.userId,'Ожидает оплаты']); persist(db); return order;
+  const db = await getDb();
+  const token = crypto.randomBytes(32).toString('base64url');
+  const order: Order = { ...input, id: crypto.randomUUID(), uploadToken: token, status: 'Новый', createdAt: new Date().toISOString(), paymentStatus: 'Ожидает оплаты' };
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token,user_id,payment_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,tokenHash,input.userId,'Ожидает оплаты']);
+  persist(db);
+  return order;
 }
 export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
 export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=?',[orderId]); }
