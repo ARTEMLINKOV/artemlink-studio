@@ -49,6 +49,10 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
 
+      - name: Report remaining moderate dependency advisories
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
       - name: Commit resolved npm lockfile
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
