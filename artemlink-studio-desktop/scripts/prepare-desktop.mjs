@@ -36,8 +36,8 @@ const productionPackages = Object.entries(lock.packages)
     metadata.dev !== true &&
     metadata.link !== true
   )
-  .map(([relative]) => relative)
-  .sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+  .map(([relative, metadata]) => ({ relative, optional: metadata.optional === true }))
+  .sort((a, b) => a.relative.split("/").length - b.relative.split("/").length || a.relative.localeCompare(b.relative));
 
 if (productionPackages.length === 0) {
   throw new Error("В package-lock.json не найдены production-зависимости.");
@@ -47,11 +47,18 @@ fs.rmSync(nodeModulesTarget, { recursive: true, force: true });
 fs.mkdirSync(nodeModulesTarget, { recursive: true });
 
 let copied = 0;
-for (const relative of productionPackages) {
+for (const entry of productionPackages) {
+  const { relative, optional } = entry;
   const source = path.join(root, ...relative.split("/"));
   const destination = path.join(standalone, ...relative.split("/"));
   if (!fs.existsSync(path.join(source, "package.json"))) {
-    throw new Error(`Не найдена production-зависимость из package-lock.json: ${relative}`);
+    // npm legitimately omits optional packages that do not apply to the
+    // current OS/CPU. They must not make a Windows build fail.
+    if (optional) {
+      console.log(`Пропущена отсутствующая необязательная зависимость: ${relative}`);
+      continue;
+    }
+    throw new Error(`Не найдена обязательная production-зависимость из package-lock.json: ${relative}`);
   }
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.cpSync(source, destination, {
