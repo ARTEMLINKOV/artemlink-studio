@@ -124,11 +124,11 @@ try {
   await cssResponse.arrayBuffer();
   const nonce = csp.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
   if (!nonce) throw new Error("Could not extract the script nonce from the Content-Security-Policy header.");
-  const scriptTags = [...html.matchAll(/<script\\b([^>]*)>/gi)].map(match => match[1]);
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>/gi)].map(match => match[1]);
   const externalScripts = scriptTags
     .map(attributes => ({
-      src: attributes.match(/\\bsrc="([^"]+)"/i)?.[1],
-      nonce: attributes.match(/\\bnonce="([^"]+)"/i)?.[1]
+      src: attributes.match(/\bsrc="([^"]+)"/i)?.[1],
+      nonce: attributes.match(/\bnonce="([^"]+)"/i)?.[1]
     }))
     .filter(script => script.src);
   if (externalScripts.length === 0) throw new Error("Packaged home page did not reference external JavaScript assets.");
