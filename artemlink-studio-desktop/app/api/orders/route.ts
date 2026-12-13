@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../lib/store';
 import { readBoundedJson } from '../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { addCustomerOrder, listOrders, listUploadsForOrder } from '../../../lib/store';
@@ -23,5 +24,6 @@ export async function POST(request: Request) {
   const input = Object.fromEntries(fields.map(k => [k, String(body[k]).trim().slice(0, k === 'brief' ? 5000 : 300)])) as Record<typeof fields[number], string>;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return NextResponse.json({ error: 'Проверь адрес электронной почты.' }, { status: 400 });
   const order = await addCustomerOrder({ ...input, name: customer.name, email: customer.email, userId: customer.id });
+  await recordAuditEvent({ actorType: 'customer', actorId: customer.id, action: 'order.created', entityType: 'order', entityId: order.id, details: { service: order.service } });
   return NextResponse.json({ ok: true, order: { id: order.id, status: order.status, createdAt: order.createdAt, uploadToken: order.uploadToken } }, { status: 201 });
 }
