@@ -1,3 +1,4 @@
+import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { authenticateCustomer, createCustomerSession } from '../../../../lib/store';
 import { isSameOriginRequest, CUSTOMER_COOKIE_NAME, customerSessionCookieOptions } from '../../../../lib/auth';
@@ -16,7 +17,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const parsedBody = await readBoundedJson(request, 8192);
+  if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const body = parsedBody.data as any;
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
   if (password.length > 200 || email.length > 200) return NextResponse.json({ error: 'Неверный e-mail или пароль.' }, { status: 401 });
