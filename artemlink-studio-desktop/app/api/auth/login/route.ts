@@ -3,7 +3,7 @@ import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createSession, getOwner, verifyPassword } from '../../../../lib/store';
 import { COOKIE_NAME, isSameOriginRequest, sessionCookieOptions } from '../../../../lib/auth';
-import { consumeRateLimit, resetRateLimit } from '../../../../lib/rate-limit';
+import { consumeRateLimit } from '../../../../lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -29,7 +29,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Неверный пароль.' }, { status: 401 });
   }
 
-  resetRateLimit(request, 'owner-login');
   await recordAuditEvent({ actorType: 'owner', action: 'owner.login.success' });
   const session = await createSession();
   const response = NextResponse.json({ ok: true });
