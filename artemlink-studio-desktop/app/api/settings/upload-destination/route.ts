@@ -1,3 +1,4 @@
+import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +16,9 @@ export async function GET() {
 export async function PUT(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
-  const body = await request.json().catch(() => null);
+  const parsedBody = await readBoundedJson(request, 8192);
+  if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const body = parsedBody.data as any;
   const destination = typeof body?.destination === 'string' ? body.destination.trim() : '';
   if (!destination || destination.length > 2000 || !path.isAbsolute(destination)) return NextResponse.json({ error: 'Укажи абсолютный путь к папке.' }, { status: 400 });
   try {
