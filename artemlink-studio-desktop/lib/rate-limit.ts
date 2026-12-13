@@ -7,10 +7,6 @@ function clientKey(request: Request): string {
   return forwarded && forwarded.length <= 64 ? forwarded : 'local';
 }
 
-export function resetRateLimit(request: Request, namespace: string): void {
-  buckets.delete(`${namespace}:${clientKey(request)}`);
-}
-
 export function consumeRateLimit(
   request: Request,
   namespace: string,
