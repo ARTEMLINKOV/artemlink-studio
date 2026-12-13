@@ -46,12 +46,36 @@ const child = spawn(node, [server], {
 });
 
 let output = "";
+let spawnError = null;
 const append = chunk => { output = (output + chunk.toString()).slice(-12000); };
 child.stdout.on("data", append);
 child.stderr.on("data", append);
+child.on("error", error => {
+  spawnError = error;
+  append(error.stack || error.message || String(error));
+});
 
 try {
   const deadline = Date.now() + 45000;
+  let apiResponse = null;
+  while (Date.now() < deadline) {
+    if (spawnError) throw new Error(`Could not start packaged Node.js runtime.\\n${output}`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`Packaged server exited early (code ${child.exitCode}, signal ${child.signalCode}).\\n${output}`);
+    }
+    try {
+      apiResponse = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { signal: AbortSignal.timeout(2000) });
+      if (apiResponse.ok) break;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+  if (!apiResponse?.ok) throw new Error(`Packaged API did not become healthy within 45 seconds.\\n${output}`);
+
+  const body = await apiResponse.json();
+  if (typeof body.setupRequired !== "boolean" || typeof body.authenticated !== "boolean") {
+    throw new Error(`Packaged API returned an unexpected response: ${JSON.stringify(body)}`);
+  }
+
   const pageResponse = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(10000) });
   if (!pageResponse.ok || !(pageResponse.headers.get("content-type") || "").includes("text/html")) {
     throw new Error(`Packaged home page returned HTTP ${pageResponse.status}.`);
@@ -65,23 +89,9 @@ try {
     throw new Error("Packaged home page HTML does not contain the expected application title.");
   }
 
-  let response = null;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`Packaged server exited early (code ${child.exitCode}).\\n${output}`);
-    try {
-      response = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { signal: AbortSignal.timeout(2000) });
-      if (response.ok) break;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 400));
-  }
-  if (!response?.ok) throw new Error(`Packaged server did not become healthy within 45 seconds.\\n${output}`);
-  const body = await response.json();
-  if (typeof body.setupRequired !== "boolean" || typeof body.authenticated !== "boolean") {
-    throw new Error(`Packaged API returned an unexpected response: ${JSON.stringify(body)}`);
-  }
-  console.log("Packaged Windows runtime smoke test passed: Next.js resolved, server started, SQL.js initialized, and /api/auth/me returned valid JSON.");
+  console.log("Packaged Windows runtime smoke test passed: Next.js resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered with nonce-based CSP.");
 } finally {
-  if (child.exitCode === null) {
+  if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
     await Promise.race([
       new Promise(resolve => child.once("exit", resolve)),
