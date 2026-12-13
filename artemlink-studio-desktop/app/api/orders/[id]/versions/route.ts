@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { addProjectVersion, getUploadDestination, listProjectVersions } from '../../../../../lib/store';
 import { getOwnerSession, isSameOriginRequest } from '../../../../../lib/auth';
-import { consumeRateLimit } from '../../../../../lib/rate-limit';
+import { acquireUploadSlot, consumeRateLimit } from '../../../../../lib/rate-limit';
 import { readBoundedFormData } from '../../../../../lib/request-body';
 
 export const runtime = 'nodejs';
@@ -53,6 +53,10 @@ export async function POST(request: Request, context: { params: Promise<{id:stri
   const { id: orderId } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: 'Некорректный номер заказа.' }, { status: 400 });
 
+  const releaseSlot = acquireUploadSlot();
+  if (!releaseSlot) return NextResponse.json({ error: 'Сейчас обрабатывается другая загрузка. Попробуй через минуту.' }, { status: 503, headers: { 'Retry-After': '60' } });
+
+  try {
   const parsed = await readBoundedFormData(request, MAX_BODY);
   if (parsed.tooLarge) return NextResponse.json({ error: 'Размер файла не должен превышать 200 МБ.' }, { status: 413 });
   if (!parsed.formData) return NextResponse.json({ error: 'Не удалось прочитать данные формы.' }, { status: 400 });
@@ -103,4 +107,7 @@ export async function POST(request: Request, context: { params: Promise<{id:stri
 
   await recordAuditEvent({ actorType: 'owner', action: 'order.version.uploaded', entityType: 'order', entityId: orderId, details: { versionId: version.id, size: version.size } });
   return NextResponse.json({ ok: true, version: { id: version.id, label, originalName, size: version.size, createdAt: version.createdAt } }, { status: 201 });
+  } finally {
+    releaseSlot();
+  }
 }
