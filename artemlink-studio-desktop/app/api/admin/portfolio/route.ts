@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -106,6 +107,7 @@ export async function POST(request: Request) {
       mixedPath
     };
     await addPortfolioSample(item);
+    await recordAuditEvent({ actorType: 'owner', action: 'portfolio.sample.created', entityType: 'portfolio', entityId: item.id, details: { hasOriginal: Boolean(originalPath), hasMixed: Boolean(mixedPath) } });
     return NextResponse.json({ ok: true, id: item.id }, { status: 201 });
   } catch (error) {
     if (originalPath) await fs.rm(originalPath, { force: true }).catch(() => undefined);
@@ -181,6 +183,7 @@ export async function PATCH(request: Request) {
       mixedPath
     });
     if (!updated) throw new Error('Пример портфолио не найден.');
+    await recordAuditEvent({ actorType: 'owner', action: 'portfolio.sample.updated', entityType: 'portfolio', entityId: body.id, details: { replacedOriginal: Boolean(originalPath), replacedMixed: Boolean(mixedPath) } });
 
     if (originalPath && previous.originalPath && previous.originalPath !== originalPath) {
       await fs.rm(previous.originalPath, { force: true }).catch(() => undefined);
@@ -212,6 +215,7 @@ export async function DELETE(request: Request) {
   const files = await getPortfolioStoredFiles(body.id);
   if (!files) return NextResponse.json({ error: 'Пример портфолио не найден.' }, { status: 404 });
   await deletePortfolioSample(body.id);
+  await recordAuditEvent({ actorType: 'owner', action: 'portfolio.sample.deleted', entityType: 'portfolio', entityId: body.id });
   if (files.originalPath) await fs.rm(files.originalPath, { force: true }).catch(() => undefined);
   if (files.mixedPath) await fs.rm(files.mixedPath, { force: true }).catch(() => undefined);
   return NextResponse.json({ ok: true });
