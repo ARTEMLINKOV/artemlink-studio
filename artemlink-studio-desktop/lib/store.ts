@@ -303,14 +303,19 @@ export type AuditEventInput = {
 };
 
 export async function recordAuditEvent(event: AuditEventInput) {
-  const db = await getDb();
-  const details = JSON.stringify(event.details || {}).slice(0, 4000);
-  db.run(
-    'INSERT INTO audit_log (id,actor_type,actor_id,action,entity_type,entity_id,details,created_at) VALUES (?,?,?,?,?,?,?,?)',
-    [crypto.randomUUID(), event.actorType, event.actorId || null, event.action.slice(0, 100), event.entityType || null, event.entityId || null, details, new Date().toISOString()]
-  );
-  db.run('DELETE FROM audit_log WHERE id IN (SELECT id FROM audit_log ORDER BY created_at DESC LIMIT -1 OFFSET 10000)');
-  persist(db);
+  try {
+    const db = await getDb();
+    const details = JSON.stringify(event.details || {}).slice(0, 4000);
+    db.run(
+      'INSERT INTO audit_log (id,actor_type,actor_id,action,entity_type,entity_id,details,created_at) VALUES (?,?,?,?,?,?,?,?)',
+      [crypto.randomUUID(), event.actorType, event.actorId || null, event.action.slice(0, 100), event.entityType || null, event.entityId || null, details, new Date().toISOString()]
+    );
+    db.run('DELETE FROM audit_log WHERE id IN (SELECT id FROM audit_log ORDER BY created_at DESC LIMIT -1 OFFSET 10000)');
+    persist(db);
+  } catch (error) {
+    // Audit logging must never turn a completed customer action into a misleading API failure.
+    console.error('[audit-log] Could not persist event:', error);
+  }
 }
 
 export async function listAuditEvents(limit = 100) {
