@@ -190,8 +190,13 @@ export async function createCustomerSession(customerId: string) {
   db.run('DELETE FROM customer_sessions WHERE expires_at<=?',[Date.now()]); db.run('INSERT INTO customer_sessions (token_hash,customer_id,expires_at) VALUES (?,?,?)',[crypto.createHash('sha256').update(token).digest('hex'),customerId,expiresAt]); persist(db); return {token,expiresAt};
 }
 export async function customerFromSession(token?: string) {
-  if (!token) return null; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex');
-  const row=one<{customerId:string}>(db,'SELECT customer_id AS customerId FROM customer_sessions WHERE token_hash=? AND expires_at>?',[hash,Date.now()]);
+  if (!token) return null;
+  const db = await getDb();
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  db.run('DELETE FROM customer_sessions WHERE expires_at <= ?', [Date.now()]);
+  const expiredCount = db.getRowsModified();
+  const row = one<{ customerId: string }>(db, 'SELECT customer_id AS customerId FROM customer_sessions WHERE token_hash=? AND expires_at>?', [hash, Date.now()]);
+  if (expiredCount > 0) persist(db);
   return row ? getCustomer(row.customerId) : null;
 }
 export async function deleteCustomerSession(token?: string) { if(!token)return; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); db.run('DELETE FROM customer_sessions WHERE token_hash=?',[hash]); persist(db); }
