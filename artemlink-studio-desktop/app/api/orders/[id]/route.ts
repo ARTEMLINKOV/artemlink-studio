@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
@@ -13,7 +14,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
   const body = parsedBody.data as any;
   if (!statuses.includes(body?.status)) return NextResponse.json({ error: 'Неизвестный статус.' }, { status: 400 });
-  const order = await updateOrder(id, body.status); return order ? NextResponse.json({ order }) : NextResponse.json({ error: 'Заказ не найден.' }, { status: 404 });
+  const order = await updateOrder(id, body.status);
+  if (order) await recordAuditEvent({ actorType: 'owner', action: 'order.status.changed', entityType: 'order', entityId: id, details: { status: body.status } });
+  return order ? NextResponse.json({ order }) : NextResponse.json({ error: 'Заказ не найден.' }, { status: 404 });
 }
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
