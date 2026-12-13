@@ -37,6 +37,32 @@ function serverStatus() {
   return { running: Boolean(serverProcess && !serverProcess.killed), pid: serverProcess?.pid || null, ...serverSettings };
 }
 
+function serverLogFile() {
+  return path.join(app.getPath("userData"), "logs", "server.log");
+}
+function writeServerLog(message) {
+  try {
+    const file = serverLogFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (fs.existsSync(file) && fs.statSync(file).size > 2 * 1024 * 1024) {
+      fs.writeFileSync(file, "[log truncated after 2 MB]\\n", { encoding: "utf8", mode: 0o600 });
+    }
+    fs.appendFileSync(file, `[${new Date().toISOString()}] ${String(message)}\\n`, { encoding: "utf8", mode: 0o600 });
+  } catch (error) {
+    console.error("[web] Не удалось записать журнал:", error);
+  }
+}
+function readServerLogTail(maxChars = 7000) {
+  try {
+    const file = serverLogFile();
+    if (!fs.existsSync(file)) return "Журнал сервера не создан.";
+    const content = fs.readFileSync(file, "utf8");
+    return content.length > maxChars ? content.slice(-maxChars) : content;
+  } catch (error) {
+    return `Не удалось прочитать журнал: ${error.message}`;
+  }
+}
+
 ipcMain.handle("artemlink:choose-upload-folder", async (event) => {
   if (!isTrustedIpcSender(event)) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -204,18 +230,39 @@ function startWebServer() {
     if (serverProcess.pid) os.setPriority(serverProcess.pid, priority);
   } catch (error) { console.warn("Не удалось изменить приоритет сервера:", error.message); }
 
-  serverProcess.stdout.on("data", data => console.log("[web]", data.toString()));
-  serverProcess.stderr.on("data", data => console.error("[web]", data.toString()));
+  try {
+    const logFile = serverLogFile();
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    fs.writeFileSync(logFile, "", { encoding: "utf8", mode: 0o600 });
+  } catch {}
+  writeServerLog(`Запуск встроенного сервера. packaged=${app.isPackaged}; node=${p.node}; server=${p.server}; cwd=${p.cwd}; port=${PORT}; host=${HOST}; memoryMb=${serverSettings.memoryMb}; cpuMode=${serverSettings.cpuMode}`);
+
+  serverProcess.stdout.on("data", data => {
+    const output = data.toString();
+    console.log("[web]", output);
+    writeServerLog(`STDOUT: ${output.trimEnd()}`);
+  });
+  serverProcess.stderr.on("data", data => {
+    const output = data.toString();
+    console.error("[web]", output);
+    writeServerLog(`STDERR: ${output.trimEnd()}`);
+  });
   serverProcess.on("error", error => {
+    writeServerLog(`PROCESS ERROR: ${error.stack || error.message || error}`);
     console.error("[web] Ошибка запуска:", error);
     serverProcess = null;
     updateTrayMenu();
   });
-  serverProcess.on("exit", code => {
+  serverProcess.on("exit", (code, signal) => {
+    writeServerLog(`Процесс сервера завершился: code=${code}; signal=${signal || "none"}`);
     serverProcess = null;
     updateTrayMenu();
     if (!stopping && !isQuitting) {
-      dialog.showErrorBox("Сервер остановлен", `Веб-сервер завершил работу (код ${code}). Перезапустите приложение.`);
+      const details = readServerLogTail();
+      dialog.showErrorBox(
+        "Сервер остановлен",
+        `Веб-сервер завершил работу (код ${code}).\\n\\nПоследние сообщения журнала:\\n${details}\\n\\nПолный журнал: ${serverLogFile()}`
+      );
     }
   });
   updateTrayMenu();
