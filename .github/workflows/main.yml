@@ -42,16 +42,15 @@ jobs:
             npm install --no-audit --no-fund
           }
 
+      - name: Ensure npm lockfile exists
+        run: npm install --package-lock-only --package-lock=true --ignore-scripts --no-audit --no-fund
+
       - name: Apply compatible security updates
         run: npm audit fix --no-fund
         continue-on-error: true
 
       - name: Audit dependency vulnerabilities
-        run: npm audit --audit-level=high
-
-      - name: Report remaining moderate dependency advisories
         run: npm audit --audit-level=moderate
-        continue-on-error: true
 
       - name: Commit resolved npm lockfile
         if: github.ref == 'refs/heads/main'
@@ -62,7 +61,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add artemlink-studio-desktop/package-lock.json
+          if (!(Test-Path package-lock.json)) { throw 'package-lock.json was not generated.' }
+          git add package-lock.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host "package-lock.json is already up to date."
