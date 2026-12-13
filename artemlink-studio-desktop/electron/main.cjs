@@ -271,14 +271,26 @@ function startWebServer() {
 function waitForServer(url, attempts = 60) {
   return new Promise((resolve, reject) => {
     let count = 0;
-    const check = () => {
-      fetch(url).then(() => resolve()).catch(() => {
-        count += 1;
-        if (count >= attempts) reject(new Error("Сайт не запустился за отведённое время."));
-        else setTimeout(check, 500);
-      });
+    const check = async () => {
+      if (!serverProcess || serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
+        reject(new Error(`Встроенный сервер завершился до готовности сайта.\n${readServerLogTail()}`));
+        return;
+      }
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+        if (response.ok) {
+          resolve();
+          return;
+        }
+      } catch {}
+      count += 1;
+      if (count >= attempts) {
+        reject(new Error(`Сайт не запустился за отведённое время.\n${readServerLogTail()}`));
+      } else {
+        setTimeout(check, 500);
+      }
     };
-    check();
+    void check();
   });
 }
 
