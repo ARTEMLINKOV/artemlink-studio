@@ -1,3 +1,4 @@
+import { consumeRateLimit } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -33,6 +34,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const owner = await getOwnerSession();
   const customer = owner ? null : await getCustomerSession();
   if (!owner && !customer) return NextResponse.json({ error: 'Требуется вход.' }, { status: 401 });
+
+  const rate = consumeRateLimit(request, 'private-file-download', 120, 15 * 60 * 1000);
+  if (rate.limited) return NextResponse.json({ error: 'Слишком много скачиваний. Попробуй позже.' }, { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } });
 
   const { id } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Файл не найден.' }, { status: 404 });
