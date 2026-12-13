@@ -1,5 +1,45 @@
-import { NextResponse } from 'next/server'; import { createSupportThread,listSupportThreads } from '../../../lib/store'; import { getOwnerSession,isSameOriginRequest } from '../../../lib/auth';
-export const runtime='nodejs';
-const rate=new Map<string,{count:number;reset:number}>();
-function limited(request:Request){const ip=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||'local';const now=Date.now();const x=rate.get(ip);if(!x||x.reset<now){rate.set(ip,{count:1,reset:now+15*60*1000});return false;}x.count++;return x.count>12;} export async function GET(){if(!(await getOwnerSession()))return NextResponse.json({error:'Требуется вход владельца.'},{status:401});return NextResponse.json({threads:await listSupportThreads()});}
-export async function POST(r:Request){if(limited(r))return NextResponse.json({error:'Слишком много запросов. Попробуй позже.'},{status:429});if(!(await isSameOriginRequest()))return NextResponse.json({error:'Недопустимый источник.'},{status:403});const b=await r.json().catch(()=>null);const name=String(b?.name||'').trim().slice(0,100);const email=String(b?.email||'').trim().slice(0,200);const body=String(b?.body||'').trim().slice(0,3000);if(name.length<2||!/^\S+@\S+\.\S+$/.test(email)||body.length<5)return NextResponse.json({error:'Укажи имя, e-mail и сообщение.'},{status:400});const thread=await createSupportThread(name,email,body);const response=NextResponse.json({ok:true,threadId:thread.id,message:'Обращение создано. Сохрани этот браузер: переписка привязана к защищённой сессии.'},{status:201});response.cookies.set(`artemlink_support_${thread.id}`,thread.token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:`/api/support/${thread.id}`,maxAge:60*60*24*30});return response;}
+import { NextResponse } from 'next/server';
+import { createSupportThread, listSupportThreads } from '../../../lib/store';
+import { getOwnerSession, isSameOriginRequest } from '../../../lib/auth';
+import { consumeRateLimit } from '../../../lib/rate-limit';
+
+export const runtime = 'nodejs';
+
+export async function GET() {
+  if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
+  return NextResponse.json({ threads: await listSupportThreads() });
+}
+
+export async function POST(request: Request) {
+  if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник.' }, { status: 403 });
+
+  const rate = consumeRateLimit(request, 'support-create', 5, 15 * 60 * 1000);
+  if (rate.limited) {
+    return NextResponse.json(
+      { error: 'Слишком много обращений. Попробуй позже.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
+  const email = typeof body?.email === 'string' ? body.email.trim().slice(0, 200) : '';
+  const message = typeof body?.body === 'string' ? body.body.trim().slice(0, 3000) : '';
+  if (name.length < 2 || !/^\\S+@\\S+\\.\\S+$/.test(email) || message.length < 5) {
+    return NextResponse.json({ error: 'Укажи имя, e-mail и сообщение.' }, { status: 400 });
+  }
+
+  const thread = await createSupportThread(name, email, message);
+  const response = NextResponse.json(
+    { ok: true, threadId: thread.id, message: 'Обращение создано. Сохрани этот браузер: переписка привязана к защищённой сессии.' },
+    { status: 201 }
+  );
+  response.cookies.set(`artemlink_support_${thread.id}`, thread.token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: `/api/support/${thread.id}`,
+    maxAge: 60 * 60 * 24 * 30
+  });
+  return response;
+}
