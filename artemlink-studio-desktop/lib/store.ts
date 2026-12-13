@@ -150,6 +150,13 @@ export async function addOrder(input: Omit<Order, 'id' | 'status' | 'createdAt' 
   persist(db);
   return order;
 }
+export async function uploadTokenIsValid(orderId: string, token: string) {
+  if (!token || token.length > 128) return false;
+  const db = await getDb();
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  return Boolean(one<{ id: string }>(db, 'SELECT id FROM orders WHERE id=? AND upload_token=?', [orderId, tokenHash]));
+}
+
 export async function consumeUploadToken(orderId: string, token: string) {
   if (!token || token.length > 128) return false;
   const db = await getDb();
@@ -302,6 +309,20 @@ export async function addUploads(uploads: Upload[]) {
         [upload.id, upload.orderId, upload.originalName, upload.storedName, upload.mimeType, upload.size, upload.createdAt]
       );
     }
+    db.run('COMMIT');
+    persist(db);
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
+export async function removeUploads(ids: string[]) {
+  if (!ids.length) return;
+  const db = await getDb();
+  db.run('BEGIN TRANSACTION');
+  try {
+    for (const id of ids) db.run('DELETE FROM uploads WHERE id=?', [id]);
     db.run('COMMIT');
     persist(db);
   } catch (error) {
