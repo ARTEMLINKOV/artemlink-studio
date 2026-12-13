@@ -2,16 +2,20 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getProjectVersion, getUpload } from '../../../../lib/store';
-import { getOwnerSession } from '../../../../lib/auth';
+import { getOwnerSession, getCustomerSession } from '../../../../lib/auth';
+import { getOrderForCustomer } from '../../../../lib/store';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
+  const owner = await getOwnerSession();
+  const customer = owner ? null : await getCustomerSession();
+  if (!owner && !customer) return NextResponse.json({ error: 'Требуется вход.' }, { status: 401 });
   const { id } = await context.params;
   const upload = await getUpload(id);
   const version = upload ? null : await getProjectVersion(id);
   const item = upload || version;
   if (!item) return NextResponse.json({ error: 'Файл не найден.' }, { status: 404 });
+  if (!owner && customer) { const order = await getOrderForCustomer(item.orderId, customer.id); if (!order || order.paymentStatus !== 'Оплачен' && version) return NextResponse.json({ error: 'Нет доступа к этому файлу.' }, { status: 403 }); if (!order) return NextResponse.json({ error: 'Нет доступа к этому файлу.' }, { status: 403 }); }
   const filePath = path.isAbsolute(item.storedName)
     ? path.resolve(item.storedName)
     : path.resolve(process.env.ARTEMLINK_DATA_DIR || path.join(process.cwd(),'.artemlink-data'), 'uploads', item.storedName);

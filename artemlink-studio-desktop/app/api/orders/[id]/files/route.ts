@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { addUpload, consumeUploadToken, getUploadDestination } from '../../../../../lib/store';
-import { isSameOriginRequest } from '../../../../../lib/auth';
+import { isSameOriginRequest, getCustomerSession } from '../../../../../lib/auth';
+import { getOrderForCustomer } from '../../../../../lib/store';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const MAX_FILE = 200 * 1024 * 1024;
@@ -23,6 +24,8 @@ function detect(buffer: Buffer): string | null {
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   const { id: orderId } = await context.params;
+  const customer = await getCustomerSession();
+  if (!customer || !(await getOrderForCustomer(orderId, customer.id))) return NextResponse.json({ error: 'Войди в аккаунт владельца заказа.' }, { status: 401 });
   let form: FormData;
   try { form = await request.formData(); } catch { return NextResponse.json({ error: 'Не удалось прочитать загруженные файлы.' }, { status: 400 }); }
   const token = String(form.get('uploadToken') || '');

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { addOrder, listOrders, listUploadsForOrder } from '../../../lib/store';
-import { getOwnerSession, isSameOriginRequest } from '../../../lib/auth';
+import { addCustomerOrder, listOrders, listUploadsForOrder } from '../../../lib/store';
+import { getOwnerSession, getCustomerSession, isSameOriginRequest } from '../../../lib/auth';
 export const runtime = 'nodejs';
 export async function GET() {
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
@@ -10,10 +10,12 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
+  const customer = await getCustomerSession();
+  if (!customer) return NextResponse.json({ error: 'Создай аккаунт или войди, чтобы оформить заказ.' }, { status: 401 });
   const body = await request.json().catch(() => null); const fields = ['name', 'email', 'country', 'service', 'track', 'brief'] as const;
   if (!body || fields.some(k => typeof body[k] !== 'string' || body[k].trim().length === 0 && k !== 'brief')) return NextResponse.json({ error: 'Заполни обязательные поля.' }, { status: 400 });
   const input = Object.fromEntries(fields.map(k => [k, String(body[k]).trim().slice(0, k === 'brief' ? 5000 : 300)])) as Record<typeof fields[number], string>;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return NextResponse.json({ error: 'Проверь адрес электронной почты.' }, { status: 400 });
-  const order = await addOrder(input);
+  const order = await addCustomerOrder({ ...input, name: customer.name, email: customer.email, userId: customer.id });
   return NextResponse.json({ ok: true, order: { id: order.id, status: order.status, createdAt: order.createdAt, uploadToken: order.uploadToken } }, { status: 201 });
 }

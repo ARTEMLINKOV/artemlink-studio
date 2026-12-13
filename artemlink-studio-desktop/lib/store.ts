@@ -7,7 +7,7 @@ import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён';
 export type Upload = { id: string; orderId: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
 export type ProjectVersion = { id: string; orderId: string; label: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
-export type Order = { id: string; name: string; email: string; country: string; service: string; track: string; brief: string; status: OrderStatus; createdAt: string; uploadToken: string };
+export type Order = { id: string; name: string; email: string; country: string; service: string; track: string; brief: string; status: OrderStatus; createdAt: string; uploadToken: string; userId?: string | null; paymentStatus?: 'Ожидает оплаты' | 'Оплачен' | 'Возврат'; price?: string; dueDate?: string };
 type Owner = { salt: string; passwordHash: string; createdAt: string };
 
 const require = createRequire(path.join(process.cwd(), 'package.json'));
@@ -25,7 +25,16 @@ async function getDb(): Promise<Database> {
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS owner (id INTEGER PRIMARY KEY CHECK(id=1), salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, country TEXT NOT NULL, service TEXT NOT NULL, track TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, upload_token TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS portfolio_samples (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', original_path TEXT, mixed_path TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS social_links (id TEXT PRIMARY KEY, platform TEXT NOT NULL, url TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, order_id TEXT, customer_id TEXT, thread_id TEXT, sender_role TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS support_threads (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, access_token_hash TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS order_contracts (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, price TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '', revisions TEXT NOT NULL DEFAULT '1', version_hash TEXT NOT NULL DEFAULT '', accepted_at TEXT, accepted_by TEXT);
+      CREATE INDEX IF NOT EXISTS idx_messages_order ON messages(order_id,created_at);
+      CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id,created_at);
+      CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, country TEXT NOT NULL, service TEXT NOT NULL, track TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, upload_token TEXT NOT NULL, user_id TEXT, payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты', price TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS project_versions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, label TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
@@ -33,6 +42,14 @@ async function getDb(): Promise<Database> {
       CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
       CREATE INDEX IF NOT EXISTS idx_uploads_order ON uploads(order_id);
     `);
+    // Schema upgrades for existing installations.
+    const supportColumns = many<{ name: string }>(db, 'PRAGMA table_info(support_threads)');
+    if (!supportColumns.some(c => c.name === 'access_token_hash')) db.run("ALTER TABLE support_threads ADD COLUMN access_token_hash TEXT NOT NULL DEFAULT ''");
+    const orderColumns = many<{ name: string }>(db, 'PRAGMA table_info(orders)');
+    if (!orderColumns.some(c => c.name === 'user_id')) db.run('ALTER TABLE orders ADD COLUMN user_id TEXT');
+    if (!orderColumns.some(c => c.name === 'payment_status')) db.run("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты'");
+    if (!orderColumns.some(c => c.name === 'price')) db.run("ALTER TABLE orders ADD COLUMN price TEXT NOT NULL DEFAULT ''");
+    if (!orderColumns.some(c => c.name === 'due_date')) db.run("ALTER TABLE orders ADD COLUMN due_date TEXT NOT NULL DEFAULT ''");
     // One-time compatible import from the previous JSON-based desktop build.
     const legacyFile = path.join(dataDir, 'store.json');
     if (fs.existsSync(legacyFile) && !one(db, 'SELECT id FROM owner WHERE id=1')) {
@@ -114,7 +131,7 @@ export async function removeOrder(id: string) {
 }
 export async function listOrders() {
   const db = await getDb();
-  const orders = many<Omit<Order, 'uploadToken'>>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt FROM orders ORDER BY created_at DESC');
+  const orders = many<any>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders ORDER BY created_at DESC');
   return orders.map(order => ({ ...order, files: many<Omit<Upload, 'storedName'>>(db, 'SELECT id,order_id AS orderId,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at', [order.id]), versions: many<Omit<ProjectVersion, 'storedName'>>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC', [order.id]) }));
 }
 export async function addUpload(upload: Upload) {
@@ -149,3 +166,56 @@ export async function getProjectVersion(id: string) {
   const db = await getDb();
   return one<ProjectVersion>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,stored_name AS storedName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE id=?', [id]);
 }
+
+
+export type Customer = { id: string; name: string; email: string; createdAt: string };
+export async function createCustomer(name: string, email: string, password: string) {
+  const db = await getDb(); const id = crypto.randomUUID(); const hashed = hashPassword(password);
+  try { db.run('INSERT INTO customers (id,name,email,salt,password_hash,created_at) VALUES (?,?,?,?,?,?)', [id,name,email,hashed.salt,hashed.passwordHash,new Date().toISOString()]); persist(db); return { id,name,email }; }
+  catch { return null; }
+}
+export async function authenticateCustomer(email: string, password: string) {
+  const db = await getDb(); const user = one<{id:string;name:string;email:string;salt:string;passwordHash:string;createdAt:string}>(db,'SELECT id,name,email,salt,password_hash AS passwordHash,created_at AS createdAt FROM customers WHERE email=? COLLATE NOCASE',[email]);
+  if (!user || !verifyPassword(password,user.salt,user.passwordHash)) return null;
+  return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
+}
+export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers WHERE id=?',[id]); }
+export async function createCustomerSession(customerId: string) {
+  const db=await getDb(); const token=crypto.randomBytes(32).toString('base64url'); const expiresAt=Date.now()+30*24*60*60*1000;
+  db.run('DELETE FROM customer_sessions WHERE expires_at<=?',[Date.now()]); db.run('INSERT INTO customer_sessions (token_hash,customer_id,expires_at) VALUES (?,?,?)',[crypto.createHash('sha256').update(token).digest('hex'),customerId,expiresAt]); persist(db); return {token,expiresAt};
+}
+export async function customerFromSession(token?: string) {
+  if (!token) return null; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex');
+  const row=one<{customerId:string}>(db,'SELECT customer_id AS customerId FROM customer_sessions WHERE token_hash=? AND expires_at>?',[hash,Date.now()]);
+  return row ? getCustomer(row.customerId) : null;
+}
+export async function deleteCustomerSession(token?: string) { if(!token)return; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); db.run('DELETE FROM customer_sessions WHERE token_hash=?',[hash]); persist(db); }
+export async function listCustomerOrders(customerId: string) {
+  const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
+}
+export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdAt'|'uploadToken'> & { userId: string }) {
+  const db=await getDb(); const order: Order={...input,id:crypto.randomUUID(),uploadToken:crypto.randomBytes(32).toString('base64url'),status:'Новый',createdAt:new Date().toISOString(),paymentStatus:'Ожидает оплаты'};
+  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token,user_id,payment_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,order.uploadToken,input.userId,'Ожидает оплаты']); persist(db); return order;
+}
+export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
+export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=?',[orderId]); }
+export async function setOrderPayment(orderId:string, paymentStatus:'Оплачен'|'Ожидает оплаты'|'Возврат', price?:string, dueDate?:string) { const db=await getDb(); db.run('UPDATE orders SET payment_status=?,price=COALESCE(?,price),due_date=COALESCE(?,due_date) WHERE id=?',[paymentStatus,price ?? null,dueDate ?? null,orderId]); persist(db); return getOrderById(orderId); }
+export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) { const db=await getDb(); const payload=JSON.stringify(input); const hash=crypto.createHash('sha256').update(payload).digest('hex'); db.run(`INSERT INTO order_contracts (order_id,price,currency,due_date,scope,revisions,version_hash,accepted_at,accepted_by) VALUES (?,?,?,?,?,?,?,NULL,NULL) ON CONFLICT(order_id) DO UPDATE SET price=excluded.price,currency=excluded.currency,due_date=excluded.due_date,scope=excluded.scope,revisions=excluded.revisions,version_hash=excluded.version_hash,accepted_at=NULL,accepted_by=NULL`,[orderId,input.price,input.currency,input.dueDate,input.scope,input.revisions,hash]); db.run('UPDATE orders SET price=?,due_date=? WHERE id=?',[input.price+' '+input.currency,input.dueDate,orderId]); persist(db); return { ...input, versionHash:hash, acceptedAt:null }; }
+export async function getContract(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT price,currency,due_date AS dueDate,scope,revisions,version_hash AS versionHash,accepted_at AS acceptedAt,accepted_by AS acceptedBy FROM order_contracts WHERE order_id=?',[orderId]); }
+export async function acceptContract(orderId:string, customerId:string, versionHash:string) { const db=await getDb(); const c=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]); if(!c || c.versionHash!==versionHash)return false; db.run('UPDATE order_contracts SET accepted_at=?,accepted_by=? WHERE order_id=?',[new Date().toISOString(),customerId,orderId]); persist(db); return true; }
+export async function listPortfolio(activeOnly=true) { const db=await getDb(); return many<any>(db,`SELECT id,title,artist,genre,description,original_path AS originalPath,mixed_path AS mixedPath,active,created_at AS createdAt FROM portfolio_samples ${activeOnly?'WHERE active=1':''} ORDER BY created_at DESC`,[]).map(({originalPath,mixedPath,...x})=>({...x,hasOriginal:Boolean(originalPath),hasMixed:Boolean(mixedPath)})); }
+export async function addPortfolioSample(item:{id:string;title:string;artist:string;genre:string;description:string;originalPath:string|null;mixedPath:string|null}) { const db=await getDb(); db.run('INSERT INTO portfolio_samples (id,title,artist,genre,description,original_path,mixed_path,active,created_at) VALUES (?,?,?,?,?,?,?,1,?)',[item.id,item.title,item.artist,item.genre,item.description,item.originalPath,item.mixedPath,new Date().toISOString()]); persist(db); }
+export async function updatePortfolioSample(id:string,item:{title:string;artist:string;genre:string;description:string;active:boolean;originalPath?:string|null;mixedPath?:string|null}) { const db=await getDb(); db.run('UPDATE portfolio_samples SET title=?,artist=?,genre=?,description=?,active=?,original_path=COALESCE(?,original_path),mixed_path=COALESCE(?,mixed_path) WHERE id=?',[item.title,item.artist,item.genre,item.description,item.active?1:0,item.originalPath??null,item.mixedPath??null,id]); persist(db); }
+export async function getPortfolioStoredFiles(id:string) { const db=await getDb(); return one<any>(db,'SELECT original_path AS originalPath,mixed_path AS mixedPath FROM portfolio_samples WHERE id=?',[id]); }
+export async function deletePortfolioSample(id:string) { const db=await getDb(); db.run('DELETE FROM portfolio_samples WHERE id=?',[id]); persist(db); }
+export async function getPortfolioFile(id:string,kind:'original'|'mixed') { const db=await getDb(); return one<any>(db,`SELECT ${kind==='original'?'original_path':'mixed_path'} AS filePath,title FROM portfolio_samples WHERE id=? AND active=1`,[id]); }
+export async function getSocialLinks() { const db=await getDb(); return many<any>(db,'SELECT id,platform,url FROM social_links ORDER BY sort_order,id',[]); }
+export async function replaceSocialLinks(items:Array<{id:string;platform:string;url:string}>) { const db=await getDb(); db.run('DELETE FROM social_links'); items.forEach((x,i)=>db.run('INSERT INTO social_links (id,platform,url,sort_order) VALUES (?,?,?,?)',[x.id,x.platform,x.url,i])); persist(db); }
+export async function addMessage(input:{id:string;orderId?:string|null;customerId?:string|null;threadId?:string|null;senderRole:'customer'|'owner'|'guest';senderName:string;body:string}) { const db=await getDb(); db.run('INSERT INTO messages (id,order_id,customer_id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,?,?,0)',[input.id,input.orderId||null,input.customerId||null,input.threadId||null,input.senderRole,input.senderName,input.body,new Date().toISOString()]); if(input.threadId)db.run('UPDATE support_threads SET updated_at=? WHERE id=?',[new Date().toISOString(),input.threadId]); persist(db); }
+export async function listOrderMessages(orderId:string) { const db=await getDb(); return many<any>(db,'SELECT id,order_id AS orderId,sender_role AS senderRole,sender_name AS senderName,body,created_at AS createdAt FROM messages WHERE order_id=? ORDER BY created_at',[orderId]); }
+export async function listSupportThreads() { const db=await getDb(); return many<any>(db,'SELECT id,name,email,created_at AS createdAt,updated_at AS updatedAt FROM support_threads ORDER BY updated_at DESC',[]); }
+export async function createSupportThread(name:string,email:string,body:string) { const db=await getDb(); const id=crypto.randomUUID(); const token=crypto.randomBytes(32).toString('base64url'); const tokenHash=crypto.createHash('sha256').update(token).digest('hex'); const now=new Date().toISOString(); db.run('INSERT INTO support_threads (id,name,email,access_token_hash,created_at,updated_at) VALUES (?,?,?,?,?,?)',[id,name,email,tokenHash,now,now]); db.run('INSERT INTO messages (id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,0)',[crypto.randomUUID(),id,'guest',name,body,now]); persist(db); return {id,token}; }
+export async function supportTokenIsValid(threadId:string,token?:string) { if(!token)return false; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); return Boolean(one<any>(db,'SELECT id FROM support_threads WHERE id=? AND access_token_hash=?',[threadId,hash])); }
+export async function getSupportThread(threadId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,created_at AS createdAt,updated_at AS updatedAt FROM support_threads WHERE id=?',[threadId]); }
+export async function listSupportMessages(threadId:string) { const db=await getDb(); return many<any>(db,'SELECT id,thread_id AS threadId,sender_role AS senderRole,sender_name AS senderName,body,created_at AS createdAt FROM messages WHERE thread_id=? ORDER BY created_at',[threadId]); }
+export async function addSupportReply(threadId:string,senderRole:'owner'|'guest',senderName:string,body:string) { const db=await getDb(); const thread=one<any>(db,'SELECT id FROM support_threads WHERE id=?',[threadId]); if(!thread)return false; const now=new Date().toISOString(); db.run('INSERT INTO messages (id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,0)',[crypto.randomUUID(),threadId,senderRole,senderName,body,now]); db.run('UPDATE support_threads SET updated_at=? WHERE id=?',[now,threadId]); persist(db); return true; }

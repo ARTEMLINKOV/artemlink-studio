@@ -1,5 +1,5 @@
 import { cookies, headers } from 'next/headers';
-import { sessionIsValid } from './store';
+import { sessionIsValid, customerFromSession } from './store';
 
 export const COOKIE_NAME = 'artemlink_owner_session';
 export async function getOwnerSession() {
@@ -15,5 +15,14 @@ export async function isSameOriginRequest() {
   try { return new URL(origin).host === host; } catch { return false; }
 }
 export function sessionCookieOptions(expiresAt: number) {
-  return { httpOnly: true, secure: process.env.NODE_ENV === 'production' && process.env.ARTEMLINK_SECURE_COOKIE === '1', sameSite: 'strict' as const, path: '/', expires: new Date(expiresAt) };
+  return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/', expires: new Date(expiresAt) };
+}
+
+export const CUSTOMER_COOKIE_NAME = 'artemlink_customer_session';
+export async function getCustomerSession() {
+  const jar = await cookies();
+  return await customerFromSession(jar.get(CUSTOMER_COOKIE_NAME)?.value);
+}
+export function customerSessionCookieOptions(expiresAt: number) {
+  return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/', expires: new Date(expiresAt) };
 }

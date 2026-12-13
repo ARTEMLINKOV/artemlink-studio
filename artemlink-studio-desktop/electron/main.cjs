@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain } = 
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
+const os = require("node:os");
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
@@ -11,6 +12,30 @@ let mainWindow = null;
 let tray = null;
 let stopping = false;
 let isQuitting = false;
+const DEFAULT_SERVER_SETTINGS = { memoryMb: 1536, cpuMode: "balanced" };
+let serverSettings = { ...DEFAULT_SERVER_SETTINGS };
+
+function settingsFile() {
+  return path.join(app.getPath("userData"), "server-settings.json");
+}
+function loadServerSettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+    const memoryMb = [768, 1024, 1536, 2048, 3072, 4096].includes(Number(saved.memoryMb)) ? Number(saved.memoryMb) : DEFAULT_SERVER_SETTINGS.memoryMb;
+    const cpuMode = ["eco", "balanced", "performance"].includes(saved.cpuMode) ? saved.cpuMode : DEFAULT_SERVER_SETTINGS.cpuMode;
+    serverSettings = { memoryMb, cpuMode };
+  } catch { serverSettings = { ...DEFAULT_SERVER_SETTINGS }; }
+}
+function persistServerSettings(next) {
+  fs.mkdirSync(app.getPath("userData"), { recursive: true });
+  const tmp = settingsFile() + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, settingsFile());
+  serverSettings = next;
+}
+function serverStatus() {
+  return { running: Boolean(serverProcess && !serverProcess.killed), pid: serverProcess?.pid || null, ...serverSettings };
+}
 
 ipcMain.handle("artemlink:choose-upload-folder", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -19,6 +44,24 @@ ipcMain.handle("artemlink:choose-upload-folder", async () => {
   });
   if (result.canceled || !result.filePaths[0]) return null;
   return result.filePaths[0];
+});
+ipcMain.handle("artemlink:get-server-settings", () => ({ ...serverSettings }));
+ipcMain.handle("artemlink:get-server-status", () => serverStatus());
+ipcMain.handle("artemlink:save-server-settings", async (_event, input) => {
+  const memoryMb = Number(input?.memoryMb);
+  const cpuMode = input?.cpuMode;
+  if (![768, 1024, 1536, 2048, 3072, 4096].includes(memoryMb) || !["eco", "balanced", "performance"].includes(cpuMode)) {
+    return { ok: false, message: "Недопустимые параметры сервера." };
+  }
+  persistServerSettings({ memoryMb, cpuMode });
+  if (serverProcess && !serverProcess.killed) {
+    await stopWebServer();
+    stopping = false;
+    startWebServer();
+    try { await waitForServer(`http://${HOST}:${PORT}`); }
+    catch (error) { return { ok: false, message: `Настройки сохранены, но сервер не запустился: ${error.message}` }; }
+  }
+  return { ok: true, message: "Настройки сохранены. Сервер перезапущен." };
 });
 const PORT = 3217;
 const HOST = "127.0.0.1";
@@ -99,6 +142,17 @@ function quitApplication() {
   app.quit();
 }
 
+function stopWebServer() {
+  stopping = true;
+  if (!serverProcess || serverProcess.killed) { serverProcess = null; return Promise.resolve(); }
+  const child = serverProcess;
+  return new Promise(resolve => {
+    child.once("exit", () => { if (serverProcess === child) serverProcess = null; updateTrayMenu(); resolve(); });
+    child.kill();
+    setTimeout(() => { if (serverProcess === child) { try { child.kill("SIGKILL"); } catch {} } }, 5000).unref?.();
+  });
+}
+
 function startWebServer() {
   const p = runtimePaths();
   if (!fs.existsSync(p.node) || !fs.existsSync(p.server)) {
@@ -111,6 +165,8 @@ function startWebServer() {
     HOSTNAME: HOST,
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
+    NODE_OPTIONS: `--max-old-space-size=${serverSettings.memoryMb}`,
+    UV_THREADPOOL_SIZE: serverSettings.cpuMode === "eco" ? "2" : serverSettings.cpuMode === "performance" ? "8" : "4",
     ARTEMLINK_DATA_DIR: path.join(app.getPath("userData"), "data"),
     ARTEMLINK_SQL_WASM: path.join(p.cwd, "sql-wasm.wasm")
   };
@@ -123,6 +179,10 @@ function startWebServer() {
     windowsHide: true,
     stdio: "pipe"
   });
+  try {
+    const priority = serverSettings.cpuMode === "eco" ? os.constants.priority.PRIORITY_LOW : serverSettings.cpuMode === "performance" ? os.constants.priority.PRIORITY_NORMAL : os.constants.priority.PRIORITY_BELOW_NORMAL;
+    if (serverProcess.pid) os.setPriority(serverProcess.pid, priority);
+  } catch (error) { console.warn("Не удалось изменить приоритет сервера:", error.message); }
 
   serverProcess.stdout.on("data", data => console.log("[web]", data.toString()));
   serverProcess.stderr.on("data", data => console.error("[web]", data.toString()));
@@ -193,6 +253,7 @@ app.on("second-instance", () => showMainWindow());
 
 app.whenReady().then(async () => {
   try {
+    loadServerSettings();
     createTray();
     startWebServer();
     await createWindow();
