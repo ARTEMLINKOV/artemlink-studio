@@ -31,3 +31,13 @@ data/
 # Downloaded build runtimes
 build-tools/node.exe
 **/build-tools/node.exe
+
+# Private keys and signing credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+.npmrc
+!.npmrc.example
