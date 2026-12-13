@@ -1,0 +1,70 @@
+name: Restore v0.7.1 and build Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "artemlink-studio-v0.7.1-cloud-build.zip"
+      - ".github/workflows/restore-v071.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  restore-and-build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract clean v0.7.1 source
+        shell: pwsh
+        run: |
+          $archive = "artemlink-studio-v0.7.1-cloud-build.zip"
+          if (!(Test-Path $archive)) { throw "Uploaded v0.7.1 archive not found." }
+          $temp = Join-Path $env:RUNNER_TEMP "artemlink-v071"
+          if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+          New-Item -ItemType Directory -Path $temp | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $temp -Force
+          if (!(Test-Path (Join-Path $temp "artemlink-studio-desktop/package.json"))) {
+            throw "Archive structure is not the expected v0.7.1 project."
+          }
+          Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+          Copy-Item -Path (Join-Path $temp "*") -Destination "." -Recurse -Force
+          if (!(Test-Path ".github/workflows/build-windows.yml")) {
+            throw "Restored Windows build workflow is missing."
+          }
+
+      - name: Commit clean project structure to main
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Restore clean ARTEMLINK STUDIO v0.7.1 source"
+          git push origin HEAD:main
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.0"
+          cache: npm
+          cache-dependency-path: artemlink-studio-desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: artemlink-studio-desktop
+        run: npm install
+
+      - name: Build Windows installer
+        working-directory: artemlink-studio-desktop
+        run: npm run desktop:dist
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARTEMLINK-STUDIO-v0.7.1-Windows-x64
+          path: artemlink-studio-desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
