@@ -101,10 +101,15 @@ export async function createSession() {
   return { token, expiresAt };
 }
 export async function sessionIsValid(token?: string) {
-  if (!token) return false; const db = await getDb(); const hash = crypto.createHash('sha256').update(token).digest('hex');
+  if (!token) return false;
+  const db = await getDb();
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
   db.run('DELETE FROM sessions WHERE expires_at <= ?', [Date.now()]);
+  const expiredCount = db.getRowsModified();
   const found = one<{ ok: number }>(db, 'SELECT 1 AS ok FROM sessions WHERE token_hash=? AND expires_at>? LIMIT 1', [hash, Date.now()]);
-  persist(db); return Boolean(found);
+  // Avoid exporting and rewriting the entire SQLite database on every authenticated request.
+  if (expiredCount > 0) persist(db);
+  return Boolean(found);
 }
 export async function deleteSession(token?: string) {
   if (!token) return; const db = await getDb(); const hash = crypto.createHash('sha256').update(token).digest('hex');
