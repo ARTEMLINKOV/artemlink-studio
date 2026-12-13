@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { addCustomerOrder, listOrders, listUploadsForOrder } from '../../../lib/store';
 import { getOwnerSession, getCustomerSession, isSameOriginRequest } from '../../../lib/auth';
+import { consumeRateLimit } from '../../../lib/rate-limit';
 export const runtime = 'nodejs';
 export async function GET() {
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
@@ -12,6 +13,8 @@ export async function POST(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   const customer = await getCustomerSession();
   if (!customer) return NextResponse.json({ error: 'Создай аккаунт или войди, чтобы оформить заказ.' }, { status: 401 });
+  const rate = consumeRateLimit(request, 'customer-order-create', 5, 60 * 60 * 1000);
+  if (rate.limited) return NextResponse.json({ error: 'Слишком много заказов. Попробуй позже.' }, { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } });
   const body = await request.json().catch(() => null); const fields = ['name', 'email', 'country', 'service', 'track', 'brief'] as const;
   if (!body || fields.some(k => typeof body[k] !== 'string' || body[k].trim().length === 0 && k !== 'brief')) return NextResponse.json({ error: 'Заполни обязательные поля.' }, { status: 400 });
   const input = Object.fromEntries(fields.map(k => [k, String(body[k]).trim().slice(0, k === 'brief' ? 5000 : 300)])) as Record<typeof fields[number], string>;
