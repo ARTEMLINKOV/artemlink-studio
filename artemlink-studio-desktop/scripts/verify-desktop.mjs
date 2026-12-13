@@ -1,0 +1,79 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import net from "node:net";
+import { spawn } from "node:child_process";
+
+const root = process.cwd();
+const resources = path.join(root, "dist", "win-unpacked", "resources");
+const web = path.join(resources, "web");
+const node = path.join(resources, "node.exe");
+const server = path.join(web, "server.js");
+const wasm = path.join(web, "sql-wasm.wasm");
+const nextPackage = path.join(web, "node_modules", "next", "package.json");
+
+for (const required of [node, server, wasm, nextPackage]) {
+  if (!fs.existsSync(required)) throw new Error(`Packaged runtime file is missing: ${required}`);
+}
+
+const requireFromServer = (await import("node:module")).createRequire(server);
+requireFromServer.resolve("next");
+requireFromServer.resolve("sql.js");
+
+const port = await new Promise((resolve, reject) => {
+  const listener = net.createServer();
+  listener.once("error", reject);
+  listener.listen(0, "127.0.0.1", () => {
+    const address = listener.address();
+    listener.close(() => resolve(address.port));
+  });
+});
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "artemlink-studio-smoke-"));
+const child = spawn(node, [server], {
+  cwd: web,
+  windowsHide: true,
+  stdio: ["ignore", "pipe", "pipe"],
+  env: {
+    ...process.env,
+    NODE_ENV: "production",
+    PORT: String(port),
+    HOSTNAME: "127.0.0.1",
+    NEXT_TELEMETRY_DISABLED: "1",
+    ARTEMLINK_DATA_DIR: dataDir,
+    ARTEMLINK_SQL_WASM: wasm
+  }
+});
+
+let output = "";
+const append = chunk => { output = (output + chunk.toString()).slice(-12000); };
+child.stdout.on("data", append);
+child.stderr.on("data", append);
+
+try {
+  const deadline = Date.now() + 45000;
+  let response = null;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`Packaged server exited early (code ${child.exitCode}).\\n${output}`);
+    try {
+      response = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { signal: AbortSignal.timeout(2000) });
+      if (response.ok) break;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+  if (!response?.ok) throw new Error(`Packaged server did not become healthy within 45 seconds.\\n${output}`);
+  const body = await response.json();
+  if (typeof body.setupRequired !== "boolean" || typeof body.authenticated !== "boolean") {
+    throw new Error(`Packaged API returned an unexpected response: ${JSON.stringify(body)}`);
+  }
+  console.log("Packaged Windows runtime smoke test passed: Next.js resolved, server started, SQL.js initialized, and /api/auth/me returned valid JSON.");
+} finally {
+  if (child.exitCode === null) {
+    child.kill();
+    await Promise.race([
+      new Promise(resolve => child.once("exit", resolve)),
+      new Promise(resolve => setTimeout(resolve, 5000))
+    ]);
+  }
+  fs.rmSync(dataDir, { recursive: true, force: true });
+}
