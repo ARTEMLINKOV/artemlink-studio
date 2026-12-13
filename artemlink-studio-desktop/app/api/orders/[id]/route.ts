@@ -1,3 +1,4 @@
+import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,7 +9,9 @@ const statuses: OrderStatus[] = ['Новый', 'В работе', 'Ожидае�
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
-  const { id } = await context.params; const body = await request.json().catch(() => null);
+  const { id } = await context.params; const parsedBody = await readBoundedJson(request, 8192);
+  if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const body = parsedBody.data as any;
   if (!statuses.includes(body?.status)) return NextResponse.json({ error: 'Неизвестный статус.' }, { status: 400 });
   const order = await updateOrder(id, body.status); return order ? NextResponse.json({ order }) : NextResponse.json({ error: 'Заказ не найден.' }, { status: 404 });
 }
