@@ -219,3 +219,29 @@ export async function supportTokenIsValid(threadId:string,token?:string) { if(!t
 export async function getSupportThread(threadId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,created_at AS createdAt,updated_at AS updatedAt FROM support_threads WHERE id=?',[threadId]); }
 export async function listSupportMessages(threadId:string) { const db=await getDb(); return many<any>(db,'SELECT id,thread_id AS threadId,sender_role AS senderRole,sender_name AS senderName,body,created_at AS createdAt FROM messages WHERE thread_id=? ORDER BY created_at',[threadId]); }
 export async function addSupportReply(threadId:string,senderRole:'owner'|'guest',senderName:string,body:string) { const db=await getDb(); const thread=one<any>(db,'SELECT id FROM support_threads WHERE id=?',[threadId]); if(!thread)return false; const now=new Date().toISOString(); db.run('INSERT INTO messages (id,thread_id,sender_role,sender_name,body,created_at,is_read) VALUES (?,?,?,?,?,?,0)',[crypto.randomUUID(),threadId,senderRole,senderName,body,now]); db.run('UPDATE support_threads SET updated_at=? WHERE id=?',[now,threadId]); persist(db); return true; }
+
+export async function addUploads(uploads: Upload[]) {
+  if (!uploads.length) return;
+  const db = await getDb();
+  db.run('BEGIN TRANSACTION');
+  try {
+    for (const upload of uploads) {
+      db.run(
+        'INSERT INTO uploads (id,order_id,original_name,stored_name,mime_type,size,created_at) VALUES (?,?,?,?,?,?,?)',
+        [upload.id, upload.orderId, upload.originalName, upload.storedName, upload.mimeType, upload.size, upload.createdAt]
+      );
+    }
+    db.run('COMMIT');
+    persist(db);
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
+export async function getOrderStoredFiles(orderId: string): Promise<string[]> {
+  const db = await getDb();
+  const uploads = many<{ storedName: string }>(db, 'SELECT stored_name AS storedName FROM uploads WHERE order_id=?', [orderId]);
+  const versions = many<{ storedName: string }>(db, 'SELECT stored_name AS storedName FROM project_versions WHERE order_id=?', [orderId]);
+  return [...uploads, ...versions].map(item => item.storedName).filter(Boolean);
+}
