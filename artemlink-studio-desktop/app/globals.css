@@ -152,3 +152,11 @@ button:active, .primary-btn:active:not(:disabled), .outline-btn:active, .country
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #d5d5d0; outline-offset: 3px; }
 @media (max-width: 800px) { html, body { max-width: 100%; overflow-x: hidden; } .customer-version { min-width: 0; } .sample-card audio { max-width: 100%; } }
 @media (prefers-reduced-motion: reduce) { button, .primary-btn, .outline-btn, .country-btn, .social-icons a { transition: none !important; } button:active, .primary-btn:active:not(:disabled), .outline-btn:active, .country-btn:active, .social-icons a:active { transform: none !important; } }
+
+.audit-event{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 18px;padding:13px 0;border-top:1px solid #333;font-size:11px}
+.audit-event>div{display:grid;gap:4px;min-width:0}
+.audit-event strong{color:#eee;font-size:11px;font-weight:600;overflow-wrap:anywhere}
+.audit-event span{color:#bbb}
+.audit-event small{color:#777;font-size:10px;overflow-wrap:anywhere}
+.audit-event .audit-details{grid-column:1/-1;color:#888;white-space:pre-wrap}
+@media(max-width:600px){.audit-event{grid-template-columns:1fr}.audit-event .audit-details{grid-column:1}}
