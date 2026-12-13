@@ -44,3 +44,17 @@ export function consumeRateLimit(
     retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
   };
 }
+
+let activeUploadRequests = 0;
+
+/** Limits memory-heavy multipart processing to one request per server process. */
+export function acquireUploadSlot(): (() => void) | null {
+  if (activeUploadRequests >= 1) return null;
+  activeUploadRequests += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeUploadRequests = Math.max(0, activeUploadRequests - 1);
+  };
+}
