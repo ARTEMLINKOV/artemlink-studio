@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../../../lib/store';
 import { readBoundedJson } from '../../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
@@ -27,5 +28,6 @@ export async function PUT(request: Request) {
     await fs.access(destination, (await import('node:fs')).constants.W_OK);
   } catch { return NextResponse.json({ error: 'Папка не существует или недоступна для записи.' }, { status: 400 }); }
   await setUploadDestination(path.resolve(destination));
+  await recordAuditEvent({ actorType: 'owner', action: 'storage.destination.changed' });
   return NextResponse.json({ ok: true, destination: path.resolve(destination) });
 }
