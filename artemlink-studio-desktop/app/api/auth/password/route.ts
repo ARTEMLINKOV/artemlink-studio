@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     // Password rotation revokes every existing owner session, then creates one fresh session here.
     const session = await createSession();
     const response = NextResponse.json({ ok: true, message: 'Пароль изменён. Остальные сессии завершены.' });
-    response.cookies.set(COOKIE_NAME, session.token, sessionCookieOptions(session.expiresAt));
+    response.cookies.set(COOKIE_NAME, session.token, await sessionCookieOptions(session.expiresAt));
     return response;
   } catch (error) {
     console.error('[owner-password-change] Failed:', error);
