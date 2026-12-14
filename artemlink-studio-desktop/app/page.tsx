@@ -293,10 +293,10 @@ export default function Home() {
     try {
       const response=await fetch(customerMode==="register"?"/api/customer/register":"/api/customer/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:customerName,email:customerEmail,password:customerPassword})});
       const data=await response.json(); if(!response.ok)throw new Error(data.error||"Не удалось войти.");
-      setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);setCustomerPassword("");await loadCustomerOrders();
+      setCustomerNotifications([]);setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);setCustomerPassword("");await loadCustomerOrders();
     } catch(e){setCustomerError(e instanceof Error?e.message:"Ошибка входа.");} finally{setCustomerBusy(false);}
   }
-  async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setOrderChatId("");setOrderMessages([]);}
+  async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setCustomerNotifications([]);setOrderChatId("");setOrderMessages([]);}
   async function loadCustomerOrders(){const r=await fetch("/api/customer/orders");if(r.ok){const d=await r.json();setCustomerOrders(d.orders||[]);}}
   async function loadOrderChat(id:string){const r=await fetch(`/api/orders/${id}/chat`);const d=await r.json();if(r.ok){setOrderChatId(id);setOrderMessages(d.messages||[]);}else setNotice(d.error||"Чат недоступен.");}
   async function sendOrderMessage(){if(!orderChatId||!orderReply.trim())return;const r=await fetch(`/api/orders/${orderChatId}/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:orderReply})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось отправить сообщение.");return;}setOrderReply("");await loadOrderChat(orderChatId);}
@@ -433,7 +433,10 @@ export default function Home() {
     if (Notification.permission === "denied") { setPushState("denied"); return; }
     navigator.serviceWorker.getRegistration("/").then(async registration => {
       const subscription = await registration?.pushManager.getSubscription();
-      setPushState(subscription && Notification.permission === "granted" ? "enabled" : "off");
+      if (subscription && Notification.permission === "granted") {
+        const response = await fetch("/api/customer/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON()) });
+        setPushState(response.ok ? "enabled" : "off");
+      } else setPushState("off");
     }).catch(() => setPushState("off"));
   }, [section, customer?.id]);
   useEffect(() => {
