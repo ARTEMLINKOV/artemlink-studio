@@ -32,6 +32,6 @@ export async function POST(request: Request) {
 
   const session = await createCustomerSession(customer.id);
   const response = NextResponse.json({ ok: true, customer });
-  response.cookies.set(CUSTOMER_COOKIE_NAME, session.token, customerSessionCookieOptions(session.expiresAt));
+  response.cookies.set(CUSTOMER_COOKIE_NAME, session.token, await customerSessionCookieOptions(session.expiresAt));
   return response;
 }
