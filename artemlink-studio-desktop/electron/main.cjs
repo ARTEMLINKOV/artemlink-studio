@@ -10,7 +10,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
 
 let serverProcess = null;
-let gatewayServer = null;
+let gatewayServers = [];
 let mainWindow = null;
 let tray = null;
 let stopping = false;
@@ -37,7 +37,7 @@ function persistServerSettings(next) {
   serverSettings = next;
 }
 function serverStatus() {
-  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null && gatewayServer?.listening), pid: serverProcess?.pid || null, ...serverSettings, lanAddresses: serverSettings.lanAccess ? getLanAddresses() : [] };
+  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null && gatewayServers.some(server => server.listening)), pid: serverProcess?.pid || null, ...serverSettings, lanAddresses: serverSettings.lanAccess ? getLanAddresses() : [] };
 }
 
 function serverLogFile() {
@@ -98,55 +98,86 @@ ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
 const PORT = 3217;
 const INTERNAL_PORT = 3218;
 const HOST = "127.0.0.1";
-function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : HOST; }
-function getLanAddresses() { const addresses=[]; for (const entries of Object.values(os.networkInterfaces())) for (const entry of entries || []) if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) addresses.push(entry.address); return [...new Set(addresses)].sort(); }
+function isPrivateIPv4(address) {
+  const octets = address.split(".").map(Number);
+  if (octets.length !== 4 || octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return false;
+  return octets[0] === 10 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168);
+}
+function getLanAddresses() {
+  const addresses = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === "IPv4" && !entry.internal && isPrivateIPv4(entry.address)) addresses.push(entry.address);
+    }
+  }
+  return [...new Set(addresses)].sort();
+}
+function gatewayBindAddresses() {
+  return serverSettings.lanAccess ? [HOST, ...getLanAddresses()] : [HOST];
+}
 const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
 
 
-function startGateway() {
-  return new Promise((resolve, reject) => {
-    const gateway = http.createServer((request, response) => {
-      if (shouldBlockOwnerRequest(request.socket.remoteAddress || "", request.url, request.method, serverSettings.lanAccess)) {
-        response.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-        response.end(JSON.stringify({ error: "Управление доступно только с компьютера, на котором запущен сервер." }));
-        return;
-      }
+function createGatewayServer() {
+  return http.createServer((request, response) => {
+    if (shouldBlockOwnerRequest(request.socket.remoteAddress || "", request.url, request.method, serverSettings.lanAccess)) {
+      response.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ error: "Управление доступно только с компьютера, на котором запущен сервер." }));
+      return;
+    }
 
-      const upstream = http.request({
-        hostname: HOST,
-        port: INTERNAL_PORT,
-        path: request.url,
-        method: request.method,
-        headers: request.headers
-      }, upstreamResponse => {
-        response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
-        upstreamResponse.pipe(response);
-      });
-      upstream.on("error", error => {
-        if (!response.headersSent) response.writeHead(502, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-        response.end(JSON.stringify({ error: "Внутренний сервер временно недоступен.", detail: error.message }));
-      });
-      request.on("aborted", () => upstream.destroy());
-      request.pipe(upstream);
+    const upstream = http.request({
+      hostname: HOST,
+      port: INTERNAL_PORT,
+      path: request.url,
+      method: request.method,
+      headers: request.headers
+    }, upstreamResponse => {
+      response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
+      upstreamResponse.pipe(response);
     });
-
-    gateway.once("error", reject);
-    gateway.listen(PORT, serverHost(), () => {
-      gatewayServer = gateway;
-      resolve();
+    upstream.on("error", error => {
+      if (!response.headersSent) response.writeHead(502, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ error: "Внутренний сервер временно недоступен.", detail: error.message }));
     });
+    request.on("aborted", () => upstream.destroy());
+    request.pipe(upstream);
   });
+}
+
+async function startGateway() {
+  const started = [];
+  try {
+    for (const address of gatewayBindAddresses()) {
+      const gateway = createGatewayServer();
+      await new Promise((resolve, reject) => {
+        gateway.once("error", reject);
+        gateway.listen(PORT, address, resolve);
+      });
+      started.push(gateway);
+    }
+    gatewayServers = started;
+  } catch (error) {
+    await Promise.all(started.map(gateway => new Promise(resolve => {
+      gateway.close(() => resolve());
+      gateway.closeAllConnections?.();
+    })));
+    throw error;
+  }
 }
 
 function stopGateway() {
-  if (!gatewayServer) return Promise.resolve();
-  const gateway = gatewayServer;
-  gatewayServer = null;
-  return new Promise(resolve => {
+  const current = gatewayServers;
+  gatewayServers = [];
+  if (current.length === 0) return Promise.resolve();
+  return Promise.all(current.map(gateway => new Promise(resolve => {
     gateway.close(() => resolve());
     gateway.closeAllConnections?.();
-  });
+  })));
 }
+
 const SAFE_EXTERNAL_HOSTS = new Set([
   "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
   "youtube.com", "www.youtube.com", "youtu.be", "t.me", "telegram.me",
@@ -291,7 +322,7 @@ function startWebServer() {
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     fs.writeFileSync(logFile, "", { encoding: "utf8", mode: 0o600 });
   } catch {}
-  writeServerLog(`Запуск встроенного сервера. packaged=${app.isPackaged}; node=${p.node}; server=${p.server}; cwd=${p.cwd}; port=${PORT}; host=${serverHost()}; lanAccess=${serverSettings.lanAccess}; memoryMb=${serverSettings.memoryMb}; cpuMode=${serverSettings.cpuMode}`);
+  writeServerLog(`Запуск встроенного сервера. packaged=${app.isPackaged}; node=${p.node}; server=${p.server}; cwd=${p.cwd}; port=${PORT}; gatewayAddresses=${gatewayBindAddresses().join(",")}; lanAccess=${serverSettings.lanAccess}; memoryMb=${serverSettings.memoryMb}; cpuMode=${serverSettings.cpuMode}`);
 
   serverProcess.stdout.on("data", data => {
     const output = data.toString();
