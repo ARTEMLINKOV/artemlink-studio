@@ -518,13 +518,28 @@ export default function Home() {
       setNotice("Заполни название релиза, основного исполнителя, жанр, дату выхода и авторов музыки.");
       return;
     }
+    const uploadTotal = uploadFiles.reduce((sum,file)=>sum+file.size,0);
+    const allowedUpload = /\.(wav|mp3|flac|aiff?|zip|rar|7z|jpe?g|png|webp)$/i;
+    if (uploadFiles.length > 10 || uploadTotal > 200*1024*1024 || uploadFiles.some(file=>file.size>200*1024*1024 || !allowedUpload.test(file.name))) {
+      setNotice("Можно прикрепить до 10 файлов общим размером до 200 МБ: WAV, MP3, FLAC, AIFF, ZIP, JPG, PNG или WEBP.");
+      return;
+    }
     setNotice("Отправляем данные релиза…");
     const metadata = { ...d, platforms: d.platforms.split(",").map(x=>x.trim()).filter(Boolean) };
     try {
       const response = await fetch("/api/orders", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:customer.name,email:customer.email,country,service:"Дистрибуция",track:d.releaseTitle,brief:JSON.stringify(metadata,null,2)}) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось отправить релиз.");
+      if (uploadFiles.length) {
+        const form = new FormData();
+        form.append("uploadToken",data.order.uploadToken);
+        uploadFiles.forEach(file=>form.append("files",file,file.name));
+        const uploadResponse = await fetch("/api/orders/"+data.order.id+"/files",{method:"POST",body:form});
+        const uploadData = await uploadResponse.json();
+        if (!uploadResponse.ok) throw new Error("Заявка создана, но файлы не загружены: " + (uploadData.error || "ошибка загрузки") + ". Номер заявки: " + data.order.id.slice(0,8).toUpperCase());
+      }
       setNotice("Заявка на дистрибуцию отправлена. Мы проверим метаданные и свяжемся с тобой по дальнейшим материалам.");
+      setUploadFiles([]);
       await loadCustomerOrders();
       setSection("client");
     } catch(error) { setNotice(error instanceof Error ? error.message : "Не удалось отправить заявку."); }
@@ -537,7 +552,7 @@ export default function Home() {
       return;
     }
     const uploadTotal = uploadFiles.reduce((sum, file) => sum + file.size, 0);
-    const allowedUpload = /\.(wav|mp3|flac|aiff?|zip|rar|7z)$/i;
+    const allowedUpload = /\.(wav|mp3|flac|aiff?|zip|rar|7z|jpe?g|png|webp)$/i;
     if (uploadFiles.length > 10 || uploadTotal > 200 * 1024 * 1024 || uploadFiles.some(file => file.size > 200 * 1024 * 1024 || !allowedUpload.test(file.name))) {
       setNotice("Можно загрузить до 10 файлов, не более 200 МБ суммарно. Поддерживаются WAV, MP3, FLAC, AIFF и архивы ZIP/RAR/7Z.");
       return;
@@ -681,7 +696,8 @@ export default function Home() {
           </div>
           <div className="distribution-form-section"><span className="number">03 / ПЛОЩАДКИ И МАТЕРИАЛЫ</span><h2>Где должна появиться музыка</h2>
             <label>Площадки через запятую<input value={distributionDraft.platforms} onChange={e=>setDistributionDraft(v=>({...v,platforms:e.target.value}))} placeholder="Spotify, Apple Music, YouTube Music…"/></label>
-            <label>Ссылка на обложку (если уже загружена)<input type="url" value={distributionDraft.coverUrl} onChange={e=>setDistributionDraft(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
+            <label>Аудиофайл и обложка<input type="file" multiple accept=".wav,.mp3,.flac,.aiff,.aif,.zip,.rar,.7z,.jpg,.jpeg,.png,.webp" onChange={e=>setUploadFiles(Array.from(e.target.files||[]))}/><small>Прикрепи мастер и квадратную обложку. До 10 файлов, общий размер — до 200 МБ.</small></label>
+            <label>Ссылка на профиль артиста или обложку (необязательно)<input type="url" value={distributionDraft.coverUrl} onChange={e=>setDistributionDraft(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
             <label>Дополнительная информация<textarea rows={4} value={distributionDraft.notes} onChange={e=>setDistributionDraft(v=>({...v,notes:e.target.value}))} placeholder="Ссылки на профили артиста, пожелания, особенности релиза…"/></label>
             <p className="muted">После отправки заявки мы запросим мастер-файл и обложку в нужном формате, проверим требования площадок и уточним финальные данные. Не отправляй чужие материалы без разрешения правообладателей.</p>
             <button className="primary-btn" onClick={createDistributionRequest} disabled={!customer}>Отправить релиз на проверку <ArrowIcon/></button>
