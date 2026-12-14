@@ -2,7 +2,7 @@ import { recordAuditEvent } from '../../../lib/store';
 import { readBoundedJson } from '../../../lib/request-body';
 import { NextResponse } from 'next/server';
 import { createSupportThread, listSupportThreads } from '../../../lib/store';
-import { getOwnerSession, isSameOriginRequest } from '../../../lib/auth';
+import { getOwnerSession, isHttpsRequest, isSameOriginRequest } from '../../../lib/auth';
 import { consumeRateLimit } from '../../../lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
   const email = typeof body?.email === 'string' ? body.email.trim().slice(0, 200) : '';
   const message = typeof body?.body === 'string' ? body.body.trim().slice(0, 3000) : '';
-  if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || message.length < 5) {
+  if (name.length < 2 || !/^\\S+@\\S+\\.\\S+$/.test(email) || message.length < 5) {
     return NextResponse.json({ error: 'Укажи имя, e-mail и сообщение.' }, { status: 400 });
   }
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   response.cookies.set(`artemlink_support_${thread.id}`, thread.token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: await isHttpsRequest(),
     path: `/api/support/${thread.id}`,
     maxAge: 60 * 60 * 24 * 30
   });
