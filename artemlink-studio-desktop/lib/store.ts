@@ -25,6 +25,7 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS customer_presence (customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, last_seen INTEGER NOT NULL, current_page TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS portfolio_samples (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', original_path TEXT, mixed_path TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS social_links (id TEXT PRIMARY KEY, platform TEXT NOT NULL, url TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, order_id TEXT, customer_id TEXT, thread_id TEXT, sender_role TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0);
@@ -34,7 +35,7 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS order_contracts (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, price TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '', revisions TEXT NOT NULL DEFAULT '1', version_hash TEXT NOT NULL DEFAULT '', accepted_at TEXT, accepted_by TEXT);
       CREATE INDEX IF NOT EXISTS idx_messages_order ON messages(order_id,created_at);
       CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id,created_at);
-      CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, country TEXT NOT NULL, service TEXT NOT NULL, track TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, upload_token TEXT NOT NULL, user_id TEXT, payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты', price TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, country TEXT NOT NULL, service TEXT NOT NULL, track TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, upload_token TEXT NOT NULL, user_id TEXT, payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты', price TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '', archived_at TEXT);
       CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS project_versions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, label TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
@@ -52,6 +53,7 @@ async function getDb(): Promise<Database> {
     if (!orderColumns.some(c => c.name === 'payment_status')) db.run("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты'");
     if (!orderColumns.some(c => c.name === 'price')) db.run("ALTER TABLE orders ADD COLUMN price TEXT NOT NULL DEFAULT ''");
     if (!orderColumns.some(c => c.name === 'due_date')) db.run("ALTER TABLE orders ADD COLUMN due_date TEXT NOT NULL DEFAULT ''");
+    if (!orderColumns.some(c => c.name === 'archived_at')) db.run('ALTER TABLE orders ADD COLUMN archived_at TEXT');
     // One-time compatible import from the previous JSON-based desktop build.
     const legacyFile = path.join(dataDir, 'store.json');
     if (fs.existsSync(legacyFile) && !one(db, 'SELECT id FROM owner WHERE id=1')) {
@@ -181,6 +183,13 @@ export async function updateOrder(id: string, status: OrderStatus) {
   if (row) persist(db);
   return row;
 }
+export async function setOrderArchived(id: string, archived: boolean) {
+  const db = await getDb();
+  db.run('UPDATE orders SET archived_at=? WHERE id=?', [archived ? new Date().toISOString() : null, id]);
+  const changed = db.getRowsModified() > 0;
+  if (changed) persist(db);
+  return changed;
+}
 export async function removeOrder(id: string) {
   const db = await getDb();
   if (!one<{ id: string }>(db, 'SELECT id FROM orders WHERE id=?', [id])) return false;
@@ -198,9 +207,10 @@ export async function removeOrder(id: string) {
     throw error;
   }
 }
-export async function listOrders() {
+export async function listOrders(includeArchived = false) {
   const db = await getDb();
-  const orders = many<any>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders ORDER BY created_at DESC');
+  const archiveClause = includeArchived ? 'IS NOT NULL' : 'IS NULL';
+  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
   return orders.map(order => ({ ...order, files: many<Omit<Upload, 'storedName'>>(db, 'SELECT id,order_id AS orderId,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at', [order.id]), versions: many<Omit<ProjectVersion, 'storedName'>>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC', [order.id]) }));
 }
 export async function addUpload(upload: Upload) {
@@ -263,7 +273,19 @@ export async function customerFromSession(token?: string) {
   if (expiredCount > 0) persist(db);
   return row ? getCustomer(row.customerId) : null;
 }
-export async function deleteCustomerSession(token?: string) { if(!token)return; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); db.run('DELETE FROM customer_sessions WHERE token_hash=?',[hash]); persist(db); }
+export async function deleteCustomerSession(token?: string) { if(!token)return; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); const row=one<{customerId:string}>(db,'SELECT customer_id AS customerId FROM customer_sessions WHERE token_hash=?',[hash]); db.run('DELETE FROM customer_sessions WHERE token_hash=?',[hash]); if(row)db.run('DELETE FROM customer_presence WHERE customer_id=?',[row.customerId]); persist(db); }
+export async function touchCustomerPresence(customerId: string, currentPage: string) {
+  const db = await getDb();
+  db.run('INSERT INTO customer_presence (customer_id,last_seen,current_page) VALUES (?,?,?) ON CONFLICT(customer_id) DO UPDATE SET last_seen=excluded.last_seen,current_page=excluded.current_page', [customerId, Date.now(), currentPage.slice(0, 80)]);
+  persist(db);
+}
+export async function removeCustomerPresence(customerId: string) {
+  const db = await getDb(); db.run('DELETE FROM customer_presence WHERE customer_id=?', [customerId]); persist(db);
+}
+export async function listOnlineCustomers() {
+  const db = await getDb();
+  return many<any>(db, 'SELECT c.id,c.name,c.email,p.last_seen AS lastSeen,p.current_page AS currentPage FROM customer_presence p JOIN customers c ON c.id=p.customer_id WHERE p.last_seen>=? ORDER BY p.last_seen DESC', [Date.now() - 90_000]);
+}
 export async function listCustomerOrders(customerId: string) {
   const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
 }
