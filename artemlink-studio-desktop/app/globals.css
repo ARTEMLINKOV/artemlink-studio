@@ -954,3 +954,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
  .disc{animation:none!important}
 }
+
+
+/* Conversion, legibility and control alignment refinements */
+.hero-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+.primary-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;min-height:44px;font-size:14px!important;line-height:1.15!important;white-space:normal}
+.primary-btn b{display:inline-flex;align-items:center;justify-content:center;margin:0!important;line-height:0}
+.primary-btn .ui-arrow,.outline-btn .ui-arrow,.service-card .ui-arrow{display:inline-block;width:16px;height:16px;flex:0 0 16px;vertical-align:middle;position:relative;top:0;margin:0 0 0 5px}
+.service-tabs button,.service-tabs button.active{background:transparent!important;color:var(--ink-soft)!important;border-color:transparent!important;box-shadow:none!important}
+.service-tabs button.active{color:var(--ink)!important;border-bottom:2px solid var(--accent-blue)!important}
+.service-tabs button:hover{color:var(--accent-blue)!important}
+:root[data-theme="dark"] .service-tabs button,:root[data-theme="dark"] .service-tabs button.active{background:transparent!important;color:var(--ink-soft)!important}
+:root[data-theme="dark"] .service-tabs button.active{color:var(--ink)!important;border-bottom-color:var(--accent-blue)!important}
+.hero-proof,.hero-meta,.eyebrow,.number,.sample-top,.compare{font-size:11px!important}
+.section-head>p,.service-card p,.sample-card p,.steps p,.distribution-intro p,.distribution-details p{font-size:15px!important;line-height:1.65}
+.service-card h3,.sample-card h3,.steps h3{font-size:20px!important}
+.service-card{min-height:320px}
+.distribution-nav{display:inline-flex;align-items:center;gap:6px}
+.distribution-page{max-width:960px}
+.distribution-page .workspace-title{font-size:clamp(38px,6vw,66px);line-height:1.02}
+.distribution-page-lead{max-width:680px;color:var(--muted-ink);font-size:17px;line-height:1.65;margin:20px 0 34px}
+.distribution-form{display:grid;gap:18px}
+.distribution-form-section{padding:28px;background:var(--surface);border:1px solid var(--line-soft);border-radius:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.distribution-form-section>.number,.distribution-form-section>h2,.distribution-form-section>p,.distribution-form-section>button{grid-column:1/-1}
+.distribution-form-section h2{margin:0 0 8px;color:var(--ink);font-size:26px;letter-spacing:-.05em}
+.distribution-form-section label{display:grid;gap:8px;min-width:0;color:var(--ink-soft);font-size:13px;font-weight:550}
+.distribution-form-section input,.distribution-form-section select,.distribution-form-section textarea{width:100%;min-width:0;max-width:100%;padding:13px 14px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line-soft);border-radius:10px;font:inherit;font-size:14px}
+.distribution-form-section textarea{resize:vertical}
+.distribution-form-section .muted{font-size:13px;line-height:1.6}
+@media(max-width:620px){.distribution-form-section{grid-template-columns:1fr;padding:20px}.distribution-form-section>*{grid-column:1!important}.hero-buttons{flex-direction:column;align-items:stretch;width:100%}.hero-buttons .primary-btn{width:100%}}
+.admin-distribution-card{margin:22px 0;padding:26px;background:var(--surface);border:1px solid var(--line-soft);border-radius:18px}
+.admin-distribution-card pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:var(--surface-soft);border-radius:12px;color:var(--ink);font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
+.admin-distribution-item{padding:20px 0;border-top:1px solid var(--line-soft)}
+.admin-distribution-item:first-of-type{border-top:0}
