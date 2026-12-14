@@ -3,8 +3,40 @@ import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 
 const root = process.cwd();
+const require = createRequire(import.meta.url);
+const { shouldBlockOwnerRequest } = require("../electron/network-guard.cjs");
+
+const ownerRouteCases = [
+  ["/api/auth/me", "GET"],
+  ["/api/auth/login", "POST"],
+  ["/api/auth/password", "POST"],
+  ["/api/admin/audit", "GET"],
+  ["/api/orders", "GET"],
+  ["/api/orders/order-1/payment", "PATCH"],
+  ["/api/orders/order-1/contract", "PUT"],
+  ["/api/settings/upload-destination", "GET"],
+  ["/api/socials", "PUT"],
+  ["/api/support", "GET"]
+];
+for (const [route, method] of ownerRouteCases) {
+  if (!shouldBlockOwnerRequest("192.168.1.50", route, method, true)) {
+    throw new Error(`LAN guard did not block remote owner route: ${method} ${route}`);
+  }
+  if (shouldBlockOwnerRequest("127.0.0.1", route, method, true)) {
+    throw new Error(`LAN guard blocked local owner route: ${method} ${route}`);
+  }
+}
+for (const [route, method] of [["/api/portfolio", "GET"], ["/api/customer/login", "POST"], ["/api/customer/orders", "GET"]]) {
+  if (shouldBlockOwnerRequest("192.168.1.50", route, method, true)) {
+    throw new Error(`LAN guard blocked a public/customer route: ${method} ${route}`);
+  }
+}
+if (shouldBlockOwnerRequest("192.168.1.50", "/api/auth/me", "GET", false)) {
+  throw new Error("LAN guard blocked a remote request while LAN mode is disabled.");
+}
 const resources = path.join(root, "dist", "win-unpacked", "resources");
 const sourceWeb = path.join(resources, "web");
 const node = path.join(resources, "node.exe");
@@ -98,15 +130,6 @@ try {
   }
   if (!apiResponse?.ok) throw new Error(`Packaged API did not become healthy within 45 seconds.\\n${output}`);
 
-  const lanOwnerProbe = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { host: `192.168.1.50:${port}` } });
-  if (lanOwnerProbe.status !== 403) {
-    throw new Error(`LAN mode did not block remote owner API access (expected 403, received ${lanOwnerProbe.status}).`);
-  }
-  const lanPublicProbe = await fetch(`http://127.0.0.1:${port}/api/portfolio`, { headers: { host: `192.168.1.50:${port}` } });
-  if (!lanPublicProbe.ok) {
-    throw new Error(`LAN mode blocked the public portfolio API (HTTP ${lanPublicProbe.status}).`);
-  }
-
   const body = await apiResponse.json();
   if (typeof body.setupRequired !== "boolean" || typeof body.authenticated !== "boolean") {
     throw new Error(`Packaged API returned an unexpected response: ${JSON.stringify(body)}`);
@@ -158,7 +181,7 @@ try {
   process.env.ARTEMLINK_TEST_BASE_URL = `http://127.0.0.1:${port}`;
   await import("./verify-api.mjs");
 
-  console.log("Packaged Windows runtime smoke test passed from an isolated copy: required runtime packages resolved, server started, SQL.js initialized, local API and public page responded, remote owner API access was blocked in LAN mode, and every external JavaScript chunk loaded with the active CSP nonce.");
+  console.log("Packaged Windows runtime smoke test passed from an isolated copy: required runtime packages resolved, server started, SQL.js initialized, local API and public page responded, LAN access rules passed owner-route isolation checks, and every external JavaScript chunk loaded with the active CSP nonce.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
