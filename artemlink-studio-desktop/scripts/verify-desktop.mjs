@@ -145,6 +145,9 @@ try {
     if (!js || js.length < 100) throw new Error(`Packaged JavaScript asset is unexpectedly empty: ${assetUrl.pathname}`);
   }
 
+  process.env.ARTEMLINK_TEST_BASE_URL = `http://127.0.0.1:${port}`;
+  await import("./verify-api.mjs");
+
   console.log("Packaged Windows runtime smoke test passed from an isolated copy: all required runtime packages resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered, every external JavaScript chunk loaded, and each script carried the active CSP nonce.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
