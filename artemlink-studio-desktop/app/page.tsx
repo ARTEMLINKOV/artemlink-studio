@@ -414,6 +414,30 @@ export default function Home() {
   }
 
 
+  useEffect(() => {
+    if (section !== "home") return;
+    const targets = document.querySelectorAll<HTMLElement>(
+      ".section-head, .service-card, .sample-card, .steps > div, .cta, .distribution-intro, .distribution-details"
+    );
+    if (!("IntersectionObserver" in window)) {
+      targets.forEach((element) => element.classList.add("motion-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("motion-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -36px 0px" });
+    targets.forEach((element) => {
+      element.classList.add("motion-reveal");
+      observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, [section, serviceTab, samples.length]);
+
   return (
     <main>
       <header className="topbar">
