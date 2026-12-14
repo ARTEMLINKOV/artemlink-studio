@@ -212,6 +212,7 @@ function startWebServer() {
     ...process.env,
     PORT: String(PORT),
     HOSTNAME: serverHost(),
+    ARTEMLINK_LAN_MODE: serverSettings.lanAccess ? "1" : "0",
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
     NODE_OPTIONS: `--max-old-space-size=${serverSettings.memoryMb}`,
