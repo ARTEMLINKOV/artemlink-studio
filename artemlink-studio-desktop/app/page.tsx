@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useRef, type PointerEvent } from "react";
 type Country = "Беларусь" | "Россия" | "Украина" | "Казахстан" | "Другая страна";
 type Sample = { id: string; title: string; artist: string; genre: string; description?: string; hasOriginal?: boolean; hasMixed?: boolean; active?: number };
 type ChatMessage = {id:string;senderRole:string;senderName:string;body:string;createdAt:string};
+type StudioOrder = {id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;archivedAt?:string|null;files?:Array<{id:string;originalName:string;size:number;mimeType:string;createdAt?:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>};
 
 
 function SocialGlyph({platform}:{platform:string}) {
@@ -95,8 +96,8 @@ export default function Home() {
   const [versionLabels, setVersionLabels] = useState<Record<string,string>>({});
   const [versionFiles, setVersionFiles] = useState<Record<string,File | null>>({});
   const [versionBusy, setVersionBusy] = useState<string>("");
-  const [orders, setOrders] = useState<Array<{id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;archivedAt?:string|null;files?:Array<{id:string;originalName:string;size:number;mimeType:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>}>>([]);
-  const [archivedOrders, setArchivedOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<StudioOrder[]>([]);
+  const [archivedOrders, setArchivedOrders] = useState<StudioOrder[]>([]);
   const [showArchivedOrders, setShowArchivedOrders] = useState(false);
   const [onlineCustomers, setOnlineCustomers] = useState<any[]>([]);
   const [customerAccounts, setCustomerAccounts] = useState<any[]>([]);
