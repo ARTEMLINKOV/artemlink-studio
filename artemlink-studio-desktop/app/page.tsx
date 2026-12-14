@@ -209,7 +209,7 @@ export default function Home() {
   function decodePushKey(value: string) {
     const padded = value + "=".repeat((4 - value.length % 4) % 4);
     const raw = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
-    return Uint8Array.from(raw, character => character.charCodeAt(0));
+    return new Uint8Array(Array.from(raw).map(character => character.charCodeAt(0)));
   }
   async function enablePushNotifications() {
     setPushBusy(true); setPushMessage("");
