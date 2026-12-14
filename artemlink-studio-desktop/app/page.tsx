@@ -108,7 +108,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [track, setTrack] = useState("");
   const [brief, setBrief] = useState("");
-  const [distributionDraft, setDistributionDraft] = useState({releaseTitle:"",artist:"",featuredArtists:"",releaseType:"Single",genre:"",subgenre:"",language:"Русский",releaseDate:"",label:"",copyrightC:"",copyrightP:"",composer:"",lyricist:"",explicit:"Нет",territory:"Весь мир",platforms:"Spotify, Apple Music, YouTube Music, Deezer",coverUrl:"",notes:""});
+  const [distributionDraft, setDistributionDraft] = useState({releaseTitle:"",artist:"",featuredArtists:"",releaseType:"Single",genre:"",subgenre:"",language:"Русский",releaseDate:"",label:"",copyrightC:"",copyrightP:"",composer:"",lyricist:"",explicit:"Нет",territory:"Весь мир",platforms:"Spotify, Apple Music, YouTube Music, Deezer",upc:"",isrc:"",trackList:"",coverUrl:"",notes:""});
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [notice, setNotice] = useState("");
   const [contractOpen, setContractOpen] = useState(false);
@@ -683,7 +683,7 @@ export default function Home() {
             <label>Основной жанр *<input value={distributionDraft.genre} onChange={e=>setDistributionDraft(v=>({...v,genre:e.target.value}))} placeholder="Например, Hip-Hop / Rap"/></label>
             <label>Дополнительный жанр<input value={distributionDraft.subgenre} onChange={e=>setDistributionDraft(v=>({...v,subgenre:e.target.value}))} placeholder="Необязательно"/></label>
             <label>Язык релиза<select value={distributionDraft.language} onChange={e=>setDistributionDraft(v=>({...v,language:e.target.value}))}>{["Русский","Английский","Белорусский","Украинский","Инструментальный","Другой"].map(x=><option key={x}>{x}</option>)}</select></label>
-            <label>Желаемая дата выхода *<input type="date" value={distributionDraft.releaseDate} onChange={e=>setDistributionDraft(v=>({...v,releaseDate:e.target.value}))}/></label>
+            <label>Желаемая дата выхода *<input type="date" min={new Date().toISOString().slice(0,10)} value={distributionDraft.releaseDate} onChange={e=>setDistributionDraft(v=>({...v,releaseDate:e.target.value}))}/></label>
           </div>
           <div className="distribution-form-section"><span className="number">02 / ПРАВА И АВТОРСТВО</span><h2>Авторы и правообладатели</h2>
             <label>Композитор / автор музыки *<input value={distributionDraft.composer} onChange={e=>setDistributionDraft(v=>({...v,composer:e.target.value}))} placeholder="ФИО или творческий псевдоним"/></label>
@@ -692,9 +692,12 @@ export default function Home() {
             <label>℗ Год и владелец мастер-записи<input value={distributionDraft.copyrightP} onChange={e=>setDistributionDraft(v=>({...v,copyrightP:e.target.value}))} placeholder="2026 Имя правообладателя"/></label>
             <label>© Год и владелец авторских прав<input value={distributionDraft.copyrightC} onChange={e=>setDistributionDraft(v=>({...v,copyrightC:e.target.value}))} placeholder="2026 Имя автора"/></label>
             <label>Есть ли ненормативная лексика?<select value={distributionDraft.explicit} onChange={e=>setDistributionDraft(v=>({...v,explicit:e.target.value}))}><option>Нет</option><option>Да</option><option>Есть версии clean и explicit</option></select></label>
+            <label>UPC / EAN (если уже есть)<input value={distributionDraft.upc} onChange={e=>setDistributionDraft(v=>({...v,upc:e.target.value}))} placeholder="Штрихкод релиза — необязательно"/></label>
+            <label>ISRC (если уже есть)<input value={distributionDraft.isrc} onChange={e=>setDistributionDraft(v=>({...v,isrc:e.target.value}))} placeholder="Код записи — необязательно"/></label>
             <label>Территория распространения<select value={distributionDraft.territory} onChange={e=>setDistributionDraft(v=>({...v,territory:e.target.value}))}><option>Весь мир</option><option>Выбранные страны — обсудим отдельно</option></select></label>
           </div>
           <div className="distribution-form-section"><span className="number">03 / ПЛОЩАДКИ И МАТЕРИАЛЫ</span><h2>Где должна появиться музыка</h2>
+            <label>Трек-лист и данные по каждому треку<textarea rows={5} value={distributionDraft.trackList} onChange={e=>setDistributionDraft(v=>({...v,trackList:e.target.value}))} placeholder={"Для EP и альбома — каждый трек с новой строки: название / исполнитель / авторы / ISRC / explicit"} /></label>
             <label>Площадки через запятую<input value={distributionDraft.platforms} onChange={e=>setDistributionDraft(v=>({...v,platforms:e.target.value}))} placeholder="Spotify, Apple Music, YouTube Music…"/></label>
             <label>Аудиофайл и обложка<input type="file" multiple accept=".wav,.mp3,.flac,.aiff,.aif,.zip,.rar,.7z,.jpg,.jpeg,.png,.webp" onChange={e=>setUploadFiles(Array.from(e.target.files||[]))}/><small>Прикрепи мастер и квадратную обложку. До 10 файлов, общий размер — до 200 МБ.</small></label>
             <label>Ссылка на профиль артиста или обложку (необязательно)<input type="url" value={distributionDraft.coverUrl} onChange={e=>setDistributionDraft(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
@@ -747,8 +750,8 @@ export default function Home() {
           <button className="primary-btn" disabled={ownerBusy || ownerPassword.length < (setupRequired ? 12 : 1)} onClick={ownerAuth}>{ownerBusy ? "Подождите…" : setupRequired ? <>Создать учётную запись <ArrowIcon /></> : <>Войти <ArrowIcon /></>}</button>
           {ownerError && <p className="notice">{ownerError}</p>}
         </div> : <>
-          <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент <ArrowIcon /></button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
-          <div className="admin-distribution-card">
+          <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>document.getElementById("admin-distribution")?.scrollIntoView({behavior:"smooth"})}>Заявки на дистрибуцию</button> <button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент <ArrowIcon /></button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
+          <div className="admin-distribution-card" id="admin-distribution">
             <div className="orders-title"><h2>ЗАЯВКИ НА ДИСТРИБУЦИЮ · {orders.filter(o=>o.service==="Дистрибуция").length}</h2><button className="outline-btn" onClick={loadOrders}><RefreshIcon/> Обновить</button></div>
             <p className="muted">Отдельный список релизов, отправленных через форму дистрибуции. Метаданные собраны в одной карточке для проверки перед отправкой на площадки.</p>
             {orders.filter(o=>o.service==="Дистрибуция").length===0 ? <p className="muted">Заявок на дистрибуцию пока нет.</p> : orders.filter(o=>o.service==="Дистрибуция").map(order=><article className="admin-distribution-item" key={order.id}>
