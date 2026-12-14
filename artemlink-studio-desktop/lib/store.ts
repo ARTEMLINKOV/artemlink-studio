@@ -39,6 +39,10 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, country TEXT NOT NULL, service TEXT NOT NULL, track TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, upload_token TEXT NOT NULL, user_id TEXT, payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты', price TEXT NOT NULL DEFAULT '', due_date TEXT NOT NULL DEFAULT '', archived_at TEXT);
       CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_push_subscriptions_customer ON push_subscriptions(customer_id);
+      CREATE TABLE IF NOT EXISTS customer_notifications (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL, target_url TEXT NOT NULL DEFAULT '/', created_at TEXT NOT NULL, read_at TEXT);
+      CREATE INDEX IF NOT EXISTS idx_customer_notifications_customer ON customer_notifications(customer_id,created_at DESC);
       CREATE TABLE IF NOT EXISTS project_versions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, label TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_versions_order ON project_versions(order_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
@@ -449,4 +453,71 @@ export async function getOrderStoredFiles(orderId: string): Promise<string[]> {
   const uploads = many<{ storedName: string }>(db, 'SELECT stored_name AS storedName FROM uploads WHERE order_id=?', [orderId]);
   const versions = many<{ storedName: string }>(db, 'SELECT stored_name AS storedName FROM project_versions WHERE order_id=?', [orderId]);
   return [...uploads, ...versions].map(item => item.storedName).filter(Boolean);
+}
+
+
+export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
+export async function getOrCreateVapidKeys() {
+  const db = await getDb();
+  const existing = one<{ publicKey: string; privateKey: string }>(db, "SELECT (SELECT value FROM settings WHERE key='push_vapid_public') AS publicKey,(SELECT value FROM settings WHERE key='push_vapid_private') AS privateKey");
+  if (existing?.publicKey && existing.privateKey) return existing;
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const publicKey = ecdh.getPublicKey().toString('base64url');
+  const privateKey = ecdh.getPrivateKey().toString('hex');
+  db.run("INSERT INTO settings (key,value) VALUES ('push_vapid_public',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [publicKey]);
+  db.run("INSERT INTO settings (key,value) VALUES ('push_vapid_private',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [privateKey]);
+  persist(db);
+  return { publicKey, privateKey };
+}
+export async function savePushSubscription(customerId: string, subscription: PushSubscriptionInput) {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  db.run('INSERT INTO push_subscriptions (endpoint,customer_id,p256dh,auth,created_at,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET customer_id=excluded.customer_id,p256dh=excluded.p256dh,auth=excluded.auth,updated_at=excluded.updated_at', [subscription.endpoint,customerId,subscription.keys.p256dh,subscription.keys.auth,now,now]);
+  persist(db);
+}
+export async function removePushSubscription(customerId: string, endpoint?: string) {
+  const db = await getDb();
+  if (endpoint) db.run('DELETE FROM push_subscriptions WHERE customer_id=? AND endpoint=?', [customerId,endpoint]);
+  else db.run('DELETE FROM push_subscriptions WHERE customer_id=?', [customerId]);
+  const changed = db.getRowsModified() > 0;
+  if (changed) persist(db);
+  return changed;
+}
+export async function listPushSubscriptions(customerId?: string) {
+  const db = await getDb();
+  return many<any>(db, `SELECT endpoint,customer_id AS customerId,p256dh,auth FROM push_subscriptions ${customerId ? 'WHERE customer_id=?' : ''}`, customerId ? [customerId] : []);
+}
+export async function countPushSubscriptions() {
+  const db = await getDb();
+  return one<{ count: number }>(db,'SELECT COUNT(*) AS count FROM push_subscriptions')?.count || 0;
+}
+export async function createCustomerNotifications(customerIds: string[], input: { title: string; body: string; url: string }) {
+  if (!customerIds.length) return [];
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const rows = customerIds.map(customerId => ({ id: crypto.randomUUID(), customerId, title: input.title, body: input.body, url: input.url, createdAt: now }));
+  db.run('BEGIN TRANSACTION');
+  try {
+    for (const row of rows) db.run('INSERT INTO customer_notifications (id,customer_id,title,body,target_url,created_at) VALUES (?,?,?,?,?,?)', [row.id,row.customerId,row.title,row.body,row.url,row.createdAt]);
+    db.run('COMMIT');
+    persist(db);
+    return rows;
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+export async function listCustomerNotifications(customerId: string, limit = 30) {
+  const db = await getDb();
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  return many<any>(db,'SELECT id,title,body,target_url AS url,created_at AS createdAt,read_at AS readAt FROM customer_notifications WHERE customer_id=? ORDER BY created_at DESC LIMIT ?', [customerId,safeLimit]);
+}
+export async function markCustomerNotificationRead(customerId: string, notificationId?: string) {
+  const db = await getDb();
+  if (notificationId) db.run('UPDATE customer_notifications SET read_at=? WHERE id=? AND customer_id=? AND read_at IS NULL', [new Date().toISOString(),notificationId,customerId]);
+  else db.run('UPDATE customer_notifications SET read_at=? WHERE customer_id=? AND read_at IS NULL', [new Date().toISOString(),customerId]);
+  const changed = db.getRowsModified();
+  if (changed > 0) persist(db);
+  return changed;
 }
