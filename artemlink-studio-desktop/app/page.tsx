@@ -760,7 +760,7 @@ export default function Home() {
               <div className="orders-title"><div><h3>{order.track}</h3><p className="muted">{order.name} · {order.email} · {new Date(order.createdAt).toLocaleString("ru-RU")}</p></div><span className="online-indicator">{order.status}</span></div>
               <pre>{order.brief}</pre>
               {order.files && order.files.length>0 && <div className="order-files"><b>ФАЙЛЫ РЕЛИЗА</b>{order.files.map(file=><a key={file.id} href={"/api/files/"+file.id}>{file.originalName} · {(file.size/1024/1024).toFixed(1)} МБ <ArrowIcon direction="down"/></a>)}</div>}
-              <button className="outline-btn" onClick={()=>loadOrderChat(order.id)}>Открыть чат заявки <ArrowIcon/></button>
+              <div className="admin-distribution-actions"><label>Статус заявки<select value={order.status} onChange={e=>changeOrderStatus(order.id,e.target.value)}>{["Новый","В работе","Ожидает ответа","Завершён","Отменён"].map(status=><option key={status}>{status}</option>)}</select></label><button className="outline-btn" onClick={()=>loadOrderChat(order.id)}>Открыть чат заявки <ArrowIcon/></button></div>
             </article>)}
           </div>}
           {ownerTab==="overview" && <>
