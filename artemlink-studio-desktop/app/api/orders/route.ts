@@ -7,9 +7,9 @@ import { consumeRateLimit } from '../../../lib/rate-limit';
 export const runtime = 'nodejs';
 export async function GET() {
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });
-  const orders = await listOrders();
-  const enriched = await Promise.all(orders.map(async order => ({ ...order, files: await listUploadsForOrder(order.id) })));
-  return NextResponse.json({ orders: enriched });
+  const [orders, archivedOrders] = await Promise.all([listOrders(false), listOrders(true)]);
+  const enrich = (items: typeof orders) => Promise.all(items.map(async order => ({ ...order, files: await listUploadsForOrder(order.id) })));
+  return NextResponse.json({ orders: await enrich(orders), archivedOrders: await enrich(archivedOrders) });
 }
 export async function POST(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
