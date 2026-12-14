@@ -994,3 +994,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .admin-section-tabs button:hover:not(.active){background:var(--surface-soft);color:var(--ink)}
 .outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 @media(max-width:520px){.admin-section-tabs{overflow-x:auto}.admin-section-tabs button{white-space:nowrap;flex:0 0 auto}}
+
+.admin-distribution-actions{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
+.admin-distribution-actions label{display:grid;gap:6px;color:var(--muted-ink);font-size:12px}
+.admin-distribution-actions select{min-width:180px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:10px;background:var(--surface);color:var(--ink)}
