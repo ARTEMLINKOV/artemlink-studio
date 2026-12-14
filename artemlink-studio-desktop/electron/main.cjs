@@ -87,14 +87,14 @@ ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
     await stopWebServer();
     stopping = false;
     startWebServer();
-    try { await waitForServer(`http://${LOOPBACK_HOST}:${PORT}`); }
+    try { await waitForServer(`http://${HOST}:${PORT}`); }
     catch (error) { return { ok: false, message: `Настройки сохранены, но сервер не запустился: ${error.message}` }; }
   }
   return { ok: true, message: "Настройки сохранены. Сервер перезапущен." };
 });
 const PORT = 3217;
-const LOOPBACK_HOST = "127.0.0.1";
-function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : LOOPBACK_HOST; }
+const HOST = "127.0.0.1";
+function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : HOST; }
 function getLanAddresses() { const addresses=[]; for (const entries of Object.values(os.networkInterfaces())) for (const entry of entries || []) if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) addresses.push(entry.address); return [...new Set(addresses)].sort(); }
 const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
 const SAFE_EXTERNAL_HOSTS = new Set([
