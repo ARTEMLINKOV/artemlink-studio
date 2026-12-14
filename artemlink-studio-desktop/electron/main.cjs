@@ -114,10 +114,10 @@ function isOwnerOnlyRequest(rawUrl, method) {
     pathname === "/api/auth/logout" || pathname === "/api/auth/password" ||
     pathname === "/api/auth/me" ||
     (pathname === "/api/orders" && verb === "GET") ||
-    (/^\\/api\\/orders\\/[^/]+$/.test(pathname) && verb === "PATCH") ||
-    (/^\\/api\\/orders\\/[^/]+\\/payment$/.test(pathname) && verb === "PATCH") ||
-    (/^\\/api\\/orders\\/[^/]+\\/contract$/.test(pathname) && verb === "PUT") ||
-    (/^\\/api\\/orders\\/[^/]+\\/versions$/.test(pathname) && verb === "POST") ||
+    (/^\/api\/orders\/[^/]+$/.test(pathname) && verb === "PATCH") ||
+    (/^\/api\/orders\/[^/]+\/payment$/.test(pathname) && verb === "PATCH") ||
+    (/^\/api\/orders\/[^/]+\/contract$/.test(pathname) && verb === "PUT") ||
+    (/^\/api\/orders\/[^/]+\/versions$/.test(pathname) && verb === "POST") ||
     pathname === "/api/settings/upload-destination" ||
     (pathname === "/api/socials" && verb === "PUT") ||
     (pathname === "/api/support" && verb === "GET");
