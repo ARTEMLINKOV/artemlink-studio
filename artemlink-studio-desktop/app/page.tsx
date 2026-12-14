@@ -77,10 +77,11 @@ export default function Home() {
   const [passwordChangeBusy, setPasswordChangeBusy] = useState(false);
   const [uploadDestination, setUploadDestination] = useState("");
   const [destinationMessage, setDestinationMessage] = useState("");
-  const [serverSettings, setServerSettings] = useState<{memoryMb:number;cpuMode:"eco"|"balanced"|"performance"}>({memoryMb:1536,cpuMode:"balanced"});
-  const [serverStatus, setServerStatus] = useState<{running:boolean;pid:number|null;memoryMb:number;cpuMode:string}>({running:false,pid:null,memoryMb:1536,cpuMode:"balanced"});
+  const [serverSettings, setServerSettings] = useState<{memoryMb:number;cpuMode:"eco"|"balanced"|"performance";lanAccess:boolean}>({memoryMb:1536,cpuMode:"balanced",lanAccess:false});
+  const [serverStatus, setServerStatus] = useState<{running:boolean;pid:number|null;memoryMb:number;cpuMode:string;lanAccess:boolean;lanAddresses:string[]}>({running:false,pid:null,memoryMb:1536,cpuMode:"balanced",lanAccess:false,lanAddresses:[]});
   const [serverSettingsMessage, setServerSettingsMessage] = useState("");
   const [serverSettingsBusy, setServerSettingsBusy] = useState(false);
+  const [lanAccessDraft, setLanAccessDraft] = useState(false);
   const [versionLabels, setVersionLabels] = useState<Record<string,string>>({});
   const [versionFiles, setVersionFiles] = useState<Record<string,File | null>>({});
   const [versionBusy, setVersionBusy] = useState<string>("");
@@ -160,7 +161,7 @@ export default function Home() {
     if (!window.artemlinkDesktop) return;
     try {
       const [settings, status] = await Promise.all([window.artemlinkDesktop.getServerSettings(), window.artemlinkDesktop.getServerStatus()]);
-      setServerSettings(settings); setServerStatus(status);
+      setServerSettings(settings); setServerStatus(status); setLanAccessDraft(settings.lanAccess === true);
     } catch { setServerSettingsMessage("Не удалось получить параметры локального сервера."); }
   }
 
@@ -168,7 +169,7 @@ export default function Home() {
     if (!window.artemlinkDesktop) return;
     setServerSettingsBusy(true); setServerSettingsMessage("");
     try {
-      const result = await window.artemlinkDesktop.saveServerSettings(serverSettings);
+      const result = await window.artemlinkDesktop.saveServerSettings({...serverSettings,lanAccess:lanAccessDraft});
       setServerSettingsMessage(result.message || (result.ok ? "Сохранено." : "Не удалось сохранить."));
       await loadServerSettings();
     } catch { setServerSettingsMessage("Ошибка сохранения настроек сервера."); }
@@ -415,6 +416,7 @@ export default function Home() {
               <label>РЕЖИМ НАГРУЗКИ<select value={serverSettings.cpuMode} onChange={e=>setServerSettings(v=>({...v,cpuMode:e.target.value as "eco"|"balanced"|"performance"}))}><option value="eco">Экономичный — низкий приоритет, пул 2</option><option value="balanced">Сбалансированный — ниже обычного, пул 4</option><option value="performance">Производительный — обычный приоритет, пул 8</option></select></label>
             </div>
             <p className="muted">Память задаёт лимит JavaScript heap, а режим меняет приоритет процесса Windows и размер пула фоновых потоков. Это не закрепление ядер и не жёсткий процент CPU; полный расход памяти процесса будет выше лимита heap.</p>
+            <div className="lan-access-settings"><span>ДОСТУП ИЗ ЛОКАЛЬНОЙ СЕТИ</span><label className="check"><input type="checkbox" checked={lanAccessDraft} onChange={e=>setLanAccessDraft(e.target.checked)}/> Разрешить подключение других устройств в моей Wi-Fi / Ethernet сети</label><p className="muted">При включении сайт будет доступен устройствам в той же локальной сети. Административный вход и настройки владельца остаются доступны только на компьютере с сервером. Интернет-доступ и проброс портов роутера не включаются.</p>{serverStatus.lanAccess && serverStatus.lanAddresses.length>0 ? <div className="lan-addresses"><b>Адреса для устройств в сети:</b>{serverStatus.lanAddresses.map(address=><p key={address}><code>http://{address}:3217</code></p>)}</div> : serverStatus.lanAccess ? <p className="muted">Сетевой IPv4-адрес пока не обнаружен. Проверь подключение к Wi-Fi или Ethernet.</p> : <p className="muted">Сейчас сайт доступен только на этом компьютере: http://127.0.0.1:3217</p>}</div>
             <button className="outline-btn" disabled={serverSettingsBusy} onClick={saveServerSettings}>{serverSettingsBusy ? "Сохраняю и перезапускаю…" : "Сохранить и перезапустить сервер"}</button>
             {serverSettingsMessage && <p className="notice">{serverSettingsMessage}</p>}
           </div>}
