@@ -23,7 +23,13 @@ export async function POST(request: Request) {
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
   const message = typeof body?.body === 'string' ? body.body.trim() : '';
   const target = typeof body?.target === 'string' ? body.target : 'all';
-  const url = typeof body?.url === 'string' && body.url.startsWith('/') && !body.url.startsWith('//') ? body.url.slice(0, 300) : '/';
+  let url = '/';
+  if (typeof body?.url === 'string') {
+    try {
+      const candidate = new URL(body.url, 'https://artemlink.com');
+      if (candidate.origin === 'https://artemlink.com') url = (candidate.pathname + candidate.search + candidate.hash).slice(0, 300);
+    } catch {}
+  }
   if (!title || title.length > 80 || !message || message.length > 500) return NextResponse.json({ error: 'Заголовок — до 80 символов, текст — до 500. Заполни оба поля.' }, { status: 400 });
   const customers = await listCustomers();
   const recipients = target === 'all' ? customers : customers.filter(c => c.id === target);
