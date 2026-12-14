@@ -629,9 +629,9 @@ export default function Home() {
         <section className="hero">
           <div className="hero-copy">
             <div className="eyebrow"><span className="dot"/> СВЕДЕНИЕ · МАСТЕРИНГ · МУЗЫКАЛЬНАЯ ДИСТРИБУЦИЯ</div>
-            <h1>Твой звук.<br/><span>Твоя музыка.</span></h1>
+            <h1>Сильный микс.<br/><span>Готовый релиз.</span></h1>
             <p className="lead">Доводим музыку до профессионального звучания и помогаем выпустить её на стриминговых площадках. Сведение, мастеринг и дистрибуция — в одной студии, с понятным процессом и вниманием к каждой детали.</p>
-            <p className="hero-proof">7 ЛЕТ ОПЫТА В ЗВУКЕ · ОТ ПЕРВЫХ ПРАВОК ДО ГОТОВОГО РЕЛИЗА</p>
+            <p className="hero-proof">7 ЛЕТ ПРАКТИКИ В ЗВУКОРЕЖИССУРЕ · СВЕДЕНИЕ · МАСТЕРИНГ · ДИСТРИБУЦИЯ</p>
             <div className="hero-buttons"><button className="primary-btn" onClick={() => {setService("Сведение");setSection("client");}}>Заказать сведение <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => {setService("Мастеринг");setSection("client");}}>Заказать мастеринг <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => setSection("distribution")}>Отправить релиз <b><ArrowIcon /></b></button><a className="text-link" href="#portfolio">Слушать примеры <span><ArrowIcon direction="down" /></span></a></div>
             <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
           </div>
