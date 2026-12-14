@@ -9,7 +9,6 @@ self.addEventListener('push', event => {
     data: { url },
     tag: data.id || 'artemlink-studio',
     renotify: true,
-    badge: '/favicon.ico'
   }));
 });
 self.addEventListener('notificationclick', event => {
