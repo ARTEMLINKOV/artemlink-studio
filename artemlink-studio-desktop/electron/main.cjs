@@ -12,7 +12,7 @@ let mainWindow = null;
 let tray = null;
 let stopping = false;
 let isQuitting = false;
-const DEFAULT_SERVER_SETTINGS = { memoryMb: 1536, cpuMode: "balanced" };
+const DEFAULT_SERVER_SETTINGS = { memoryMb: 1536, cpuMode: "balanced", lanAccess: false };
 let serverSettings = { ...DEFAULT_SERVER_SETTINGS };
 
 function settingsFile() {
@@ -23,7 +23,7 @@ function loadServerSettings() {
     const saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
     const memoryMb = [768, 1024, 1536, 2048, 3072, 4096].includes(Number(saved.memoryMb)) ? Number(saved.memoryMb) : DEFAULT_SERVER_SETTINGS.memoryMb;
     const cpuMode = ["eco", "balanced", "performance"].includes(saved.cpuMode) ? saved.cpuMode : DEFAULT_SERVER_SETTINGS.cpuMode;
-    serverSettings = { memoryMb, cpuMode };
+    serverSettings = { memoryMb, cpuMode, lanAccess: saved.lanAccess === true };
   } catch { serverSettings = { ...DEFAULT_SERVER_SETTINGS }; }
 }
 function persistServerSettings(next) {
@@ -34,7 +34,7 @@ function persistServerSettings(next) {
   serverSettings = next;
 }
 function serverStatus() {
-  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null), pid: serverProcess?.pid || null, ...serverSettings };
+  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null), pid: serverProcess?.pid || null, ...serverSettings, lanAddresses: serverSettings.lanAccess ? getLanAddresses() : [] };
 }
 
 function serverLogFile() {
@@ -78,21 +78,24 @@ ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
   if (!isTrustedIpcSender(event)) return { ok: false, message: "Недоверенный источник IPC-запроса." };
   const memoryMb = Number(input?.memoryMb);
   const cpuMode = input?.cpuMode;
-  if (![768, 1024, 1536, 2048, 3072, 4096].includes(memoryMb) || !["eco", "balanced", "performance"].includes(cpuMode)) {
+  const lanAccess = input?.lanAccess === true;
+  if (![768, 1024, 1536, 2048, 3072, 4096].includes(memoryMb) || !["eco", "balanced", "performance"].includes(cpuMode) || (input?.lanAccess !== true && input?.lanAccess !== false)) {
     return { ok: false, message: "Недопустимые параметры сервера." };
   }
-  persistServerSettings({ memoryMb, cpuMode });
+  persistServerSettings({ memoryMb, cpuMode, lanAccess });
   if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) {
     await stopWebServer();
     stopping = false;
     startWebServer();
-    try { await waitForServer(`http://${HOST}:${PORT}`); }
+    try { await waitForServer(`http://${LOOPBACK_HOST}:${PORT}`); }
     catch (error) { return { ok: false, message: `Настройки сохранены, но сервер не запустился: ${error.message}` }; }
   }
   return { ok: true, message: "Настройки сохранены. Сервер перезапущен." };
 });
 const PORT = 3217;
-const HOST = "127.0.0.1";
+const LOOPBACK_HOST = "127.0.0.1";
+function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : LOOPBACK_HOST; }
+function getLanAddresses() { const addresses=[]; for (const entries of Object.values(os.networkInterfaces())) for (const entry of entries || []) if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) addresses.push(entry.address); return [...new Set(addresses)].sort(); }
 const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
 const SAFE_EXTERNAL_HOSTS = new Set([
   "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
@@ -208,7 +211,7 @@ function startWebServer() {
   const env = {
     ...process.env,
     PORT: String(PORT),
-    HOSTNAME: HOST,
+    HOSTNAME: serverHost(),
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
     NODE_OPTIONS: `--max-old-space-size=${serverSettings.memoryMb}`,
@@ -235,7 +238,7 @@ function startWebServer() {
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     fs.writeFileSync(logFile, "", { encoding: "utf8", mode: 0o600 });
   } catch {}
-  writeServerLog(`Запуск встроенного сервера. packaged=${app.isPackaged}; node=${p.node}; server=${p.server}; cwd=${p.cwd}; port=${PORT}; host=${HOST}; memoryMb=${serverSettings.memoryMb}; cpuMode=${serverSettings.cpuMode}`);
+  writeServerLog(`Запуск встроенного сервера. packaged=${app.isPackaged}; node=${p.node}; server=${p.server}; cwd=${p.cwd}; port=${PORT}; host=${serverHost()}; lanAccess=${serverSettings.lanAccess}; memoryMb=${serverSettings.memoryMb}; cpuMode=${serverSettings.cpuMode}`);
 
   serverProcess.stdout.on("data", data => {
     const output = data.toString();
