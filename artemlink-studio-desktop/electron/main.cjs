@@ -331,6 +331,7 @@ function startWebServer() {
     updateTrayMenu();
   });
   serverProcess.on("exit", (code, signal) => {
+    void stopGateway();
     writeServerLog(`Процесс сервера завершился: code=${code}; signal=${signal || "none"}`);
     serverProcess = null;
     updateTrayMenu();
