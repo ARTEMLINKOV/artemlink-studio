@@ -732,6 +732,15 @@ export default function Home() {
           {ownerError && <p className="notice">{ownerError}</p>}
         </div> : <>
           <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент <ArrowIcon /></button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
+          <div className="admin-distribution-card">
+            <div className="orders-title"><h2>ЗАЯВКИ НА ДИСТРИБУЦИЮ · {orders.filter(o=>o.service==="Дистрибуция").length}</h2><button className="outline-btn" onClick={loadOrders}><RefreshIcon/> Обновить</button></div>
+            <p className="muted">Отдельный список релизов, отправленных через форму дистрибуции. Метаданные собраны в одной карточке для проверки перед отправкой на площадки.</p>
+            {orders.filter(o=>o.service==="Дистрибуция").length===0 ? <p className="muted">Заявок на дистрибуцию пока нет.</p> : orders.filter(o=>o.service==="Дистрибуция").map(order=><article className="admin-distribution-item" key={order.id}>
+              <div className="orders-title"><div><h3>{order.track}</h3><p className="muted">{order.name} · {order.email} · {new Date(order.createdAt).toLocaleString("ru-RU")}</p></div><span className="online-indicator">{order.status}</span></div>
+              <pre>{order.brief}</pre>
+              <button className="outline-btn" onClick={()=>loadOrderChat(order.id)}>Открыть чат заявки <ArrowIcon/></button>
+            </article>)}
+          </div>
           <div className="admin-card storage-settings"><span>ПАПКА ДЛЯ ИСХОДНИКОВ И ВЕРСИЙ</span><p className="storage-path">{uploadDestination || "Пока используется папка данных приложения по умолчанию."}</p><button className="outline-btn" onClick={chooseUploadDestination}>Выбрать папку на компьютере <ArrowIcon /></button><small>Клиенты не видят этот путь и не могут его менять. Настройка действует для новых загрузок.</small>{destinationMessage && <p className="notice">{destinationMessage}</p>}</div>
           <div className="orders-panel notification-admin">
             <div className="orders-title"><h2>ЦЕНТР УВЕДОМЛЕНИЙ</h2><button className="outline-btn" onClick={loadNotificationSettings}><RefreshIcon /> Обновить</button></div>
