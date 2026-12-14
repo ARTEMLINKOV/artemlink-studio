@@ -91,6 +91,7 @@ assert.match(ownerCookie, /artemlink_owner_session=/, "Owner session cookie must
 const ownerOrders = await request("/api/orders", { cookie: ownerCookie });
 expectStatus(ownerOrders, 200, "Owner orders access");
 assert.deepEqual(ownerOrders.data.orders, []);
+assert.deepEqual(ownerOrders.data.archivedOrders, []);
 
 const ownerAudit = await request("/api/admin/audit", { cookie: ownerCookie });
 expectStatus(ownerAudit, 200, "Owner audit access");
@@ -121,6 +122,14 @@ const customerMe = await request("/api/customer/me", { cookie: customerCookie })
 expectStatus(customerMe, 200, "Customer session status");
 assert.equal(customerMe.data.customer.email, "customer@example.test");
 
+const presence = await request("/api/customer/presence", { method: "POST", cookie: customerCookie, body: { page: "client" } });
+expectStatus(presence, 200, "Customer online heartbeat");
+const onlineWithoutOwner = await request("/api/admin/online");
+expectStatus(onlineWithoutOwner, 401, "Online customer list requires owner");
+const onlineWithOwner = await request("/api/admin/online", { cookie: ownerCookie });
+expectStatus(onlineWithOwner, 200, "Owner reads online customers");
+assert.equal(onlineWithOwner.data.customers[0]?.email, "customer@example.test");
+
 const createOrder = await request("/api/orders", {
   method: "POST",
   cookie: customerCookie,
@@ -138,6 +147,12 @@ const orderId = createOrder.data.order?.id;
 const uploadToken = createOrder.data.order?.uploadToken;
 assert.match(orderId || "", /^[0-9a-f-]{36}$/i, "Order ID must be a UUID");
 assert.ok(uploadToken, "Order upload token must be returned");
+
+const prepaymentChatSend = await request(`/api/orders/${orderId}/chat`, { method: "POST", cookie: customerCookie, body: { body: "Chat must work before payment." } });
+expectStatus(prepaymentChatSend, 200, "Customer starts project chat before payment");
+const prepaymentChatRead = await request(`/api/orders/${orderId}/chat`, { cookie: customerCookie });
+expectStatus(prepaymentChatRead, 200, "Customer reads project chat before payment");
+assert.equal(prepaymentChatRead.data.messages.length, 1);
 
 const uploadForm = audioForm({ uploadToken }, "files", "source.wav", wav);
 const upload = await request(`/api/orders/${orderId}/files`, { method: "POST", cookie: customerCookie, form: uploadForm });
@@ -167,6 +182,14 @@ expectStatus(deniedDownload, 403, "Customer cannot download another customer's f
 const ownerOrderList = await request("/api/orders", { cookie: ownerCookie });
 expectStatus(ownerOrderList, 200, "Owner sees created order");
 assert.equal(ownerOrderList.data.orders.length, 1);
+const archiveOrder = await request(`/api/orders/${orderId}`, { method: "PATCH", cookie: ownerCookie, body: { archived: true } });
+expectStatus(archiveOrder, 200, "Owner archives an order");
+const archivedOrderList = await request("/api/orders", { cookie: ownerCookie });
+expectStatus(archivedOrderList, 200, "Owner lists archived orders");
+assert.equal(archivedOrderList.data.orders.length, 0);
+assert.equal(archivedOrderList.data.archivedOrders.length, 1);
+const restoreOrder = await request(`/api/orders/${orderId}`, { method: "PATCH", cookie: ownerCookie, body: { archived: false } });
+expectStatus(restoreOrder, 200, "Owner restores an archived order");
 
 const payment = await request(`/api/orders/${orderId}/payment`, {
   method: "PATCH",
@@ -189,7 +212,7 @@ expectStatus(customerContract, 200, "Customer reads own contract");
 const contractAccept = await request(`/api/orders/${orderId}/contract`, {
   method: "POST",
   cookie: customerCookie,
-  body: { versionHash: contractHash }
+  body: { versionHash: contractHash, signatureData: `data:image/png;base64,${(() => { const png = Buffer.alloc(128); Buffer.from([137,80,78,71,13,10,26,10]).copy(png); return png.toString("base64"); })()}` }
 });
 expectStatus(contractAccept, 200, "Customer accepts contract");
 
@@ -201,7 +224,7 @@ const chatSend = await request(`/api/orders/${orderId}/chat`, {
 expectStatus(chatSend, 200, "Customer sends project chat message");
 const chatRead = await request(`/api/orders/${orderId}/chat`, { cookie: customerCookie });
 expectStatus(chatRead, 200, "Customer reads project chat");
-assert.equal(chatRead.data.messages.length, 1);
+assert.equal(chatRead.data.messages.length, 2);
 
 const versionUpload = await request(`/api/orders/${orderId}/versions`, {
   method: "POST",
@@ -247,6 +270,22 @@ const supportReply = await request(`/api/support/${supportId}`, {
   body: { body: "Follow-up from automated test." }
 });
 expectStatus(supportReply, 200, "Guest replies to support thread");
+const forgotPassword = await request("/api/customer/password/forgot", { method: "POST", body: { email: "customer@example.test" } });
+expectStatus(forgotPassword, 200, "Customer forgot-password request");
+const resetQueue = await request("/api/admin/password-resets", { cookie: ownerCookie });
+expectStatus(resetQueue, 200, "Owner lists password reset requests");
+assert.equal(resetQueue.data.requests.length, 1);
+const issuedReset = await request("/api/admin/password-resets", { method: "POST", cookie: ownerCookie, body: { requestId: resetQueue.data.requests[0].id } });
+expectStatus(issuedReset, 200, "Owner issues one-time reset link");
+assert.ok(issuedReset.data.token);
+const resetPassword = await request("/api/customer/password/reset", { method: "POST", body: { token: issuedReset.data.token, password: "Customer-Password-Recovered-2026" } });
+expectStatus(resetPassword, 200, "Customer completes password reset");
+const revokedCustomerSession = await request("/api/customer/orders", { cookie: customerCookie });
+expectStatus(revokedCustomerSession, 401, "Password reset revokes old customer sessions");
+const customerRelogin = await request("/api/customer/login", { method: "POST", body: { email: "customer@example.test", password: "Customer-Password-Recovered-2026" } });
+expectStatus(customerRelogin, 200, "Customer logs in with recovered password");
+customerCookie = customerRelogin.cookie;
+
 const ownerSupport = await request("/api/support", { cookie: ownerCookie });
 expectStatus(ownerSupport, 200, "Owner lists support threads");
 assert.equal(ownerSupport.data.threads.length, 1);
@@ -279,4 +318,4 @@ expectStatus(customerLogout, 200, "Customer logout");
 const loggedOutCustomer = await request("/api/customer/orders", { cookie: customerCookie });
 expectStatus(loggedOutCustomer, 401, "Customer logout revokes session");
 
-console.log("Packaged API integration tests passed: owner setup/login/password rotation/logout, customer registration/session/order, upload-token replay protection, private file authorization, payment, contract acceptance, project chat, finished-version delivery, portfolio upload/playback, social links, and support messaging.");
+console.log("Packaged API integration tests passed: owner setup/login/password rotation/logout, customer registration/session/order, online presence, reversible order archive, secure password recovery, upload-token replay protection, private file authorization, payment, signed contract acceptance, pre-payment project chat, finished-version delivery, portfolio upload/playback, social links, and support messaging.");
