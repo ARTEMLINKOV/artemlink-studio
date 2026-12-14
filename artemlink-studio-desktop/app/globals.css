@@ -190,3 +190,65 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--accent)}
 .signature-pad{background:#f7f7f2}
 @media(max-width:800px){.hero-art{background:radial-gradient(ellipse at center,#394748 0,#273234 55%,#171d1f 100%)}}
+
+
+/* Lively studio motion: soft light, scroll reveals and responsive audio-inspired details. */
+.hero{isolation:isolate}
+.hero-copy{animation:heroCopyIn .85s cubic-bezier(.2,.75,.25,1) both}
+.hero-art{isolation:isolate}
+.hero-art::before{content:"";position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle,rgba(166,211,190,.22),rgba(111,166,151,.08) 38%,transparent 70%);filter:blur(18px);z-index:0;pointer-events:none;animation:studioAura 7s ease-in-out infinite}
+.disc{position:relative;z-index:1;animation:slowspin 34s linear infinite,discLight 5.5s ease-in-out infinite}
+.disc-inner{box-shadow:0 0 28px rgba(190,226,207,.24);animation:centerGlow 4s ease-in-out infinite}
+.art-caption{z-index:2}
+.dot{box-shadow:0 0 0 0 rgba(199,216,206,.5);animation:statusPulse 2.8s ease-out infinite}
+.primary-btn{position:relative;overflow:hidden}
+.primary-btn::after{content:"";position:absolute;inset:-40% auto -40% -55%;width:35%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.58),transparent);pointer-events:none}
+.primary-btn:hover::after{animation:buttonShine .75s ease}
+.service-card{overflow:hidden}
+.service-card::after,.sample-card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 85% 12%,rgba(174,218,197,.14),transparent 42%);transition:opacity .35s ease}
+.service-card:hover::after,.sample-card:hover::after{opacity:1}
+.service-card .service-icon{display:inline-block;transform-origin:center;transition:transform .45s cubic-bezier(.2,.8,.2,1),color .3s ease,text-shadow .3s ease}
+.service-card:hover .service-icon{transform:translateY(-5px) rotate(-7deg) scale(1.12);color:#d9f2e4;text-shadow:0 0 24px rgba(177,226,201,.45)}
+.sample-card{position:relative;overflow:hidden}
+.wave{position:relative}
+.wave i{transform-origin:center;animation:waveDance 1.15s ease-in-out infinite alternate;will-change:transform,opacity}
+.wave i:nth-child(4n){animation-duration:.82s}
+.wave i:nth-child(4n + 1){animation-duration:1.35s}
+.wave i:nth-child(3n){animation-delay:-.55s}
+.sample-card:hover .wave i{animation-duration:.48s;opacity:.95}
+.ticker b{animation:starTurn 12s linear infinite;display:inline-block}
+.steps>div{transition:transform .35s ease,border-color .35s ease}
+.steps>div:hover{transform:translateY(-5px);border-color:#b7d8c6}
+.steps>div b{transition:color .3s ease}
+.steps>div:hover b{color:#d7f0e2}
+.cta{position:relative;overflow:hidden;isolation:isolate}
+.cta::before{content:"";position:absolute;width:340px;height:340px;right:-100px;top:-190px;border-radius:50%;background:radial-gradient(circle,rgba(176,220,198,.2),transparent 68%);z-index:-1;animation:ctaBreathe 6s ease-in-out infinite}
+.text-link span{display:inline-flex;transition:transform .25s ease}
+.text-link:hover span{transform:translateY(4px)}
+.motion-reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.75,.25,1)}
+.motion-reveal.motion-visible{opacity:1;transform:translateY(0)}
+.service-card.motion-reveal:nth-child(2),.sample-card.motion-reveal:nth-child(2),.steps>div.motion-reveal:nth-child(2){transition-delay:.08s}
+.service-card.motion-reveal:nth-child(3),.sample-card.motion-reveal:nth-child(3),.steps>div.motion-reveal:nth-child(3){transition-delay:.16s}
+.service-card.motion-reveal:nth-child(4),.steps>div.motion-reveal:nth-child(4){transition-delay:.24s}
+@keyframes heroCopyIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes studioAura{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes discLight{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.13)}}
+@keyframes centerGlow{0%,100%{box-shadow:0 0 18px rgba(190,226,207,.16)}50%{box-shadow:0 0 38px rgba(190,226,207,.42)}}
+@keyframes statusPulse{0%{box-shadow:0 0 0 0 rgba(199,216,206,.45)}75%,100%{box-shadow:0 0 0 9px rgba(199,216,206,0)}}
+@keyframes buttonShine{from{left:-55%}to{left:125%}}
+@keyframes waveDance{from{transform:scaleY(.52);opacity:.48}to{transform:scaleY(1.08);opacity:.9}}
+@keyframes starTurn{to{transform:rotate(360deg)}}
+@keyframes ctaBreathe{0%,100%{opacity:.5;transform:scale(.85)}50%{opacity:1;transform:scale(1.12)}}
+@media(max-width:800px){
+  .hero-art::before{inset:4%}
+  .motion-reveal{transform:translateY(16px);transition-duration:.55s}
+  .service-card:hover,.sample-card:hover{transform:none}
+}
+@media(hover:none){
+  .service-card:hover,.sample-card:hover,.steps>div:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-copy,.hero-art::before,.disc,.disc-inner,.dot,.ticker b,.wave i,.cta::before{animation:none!important}
+  .primary-btn::after{display:none}
+  .motion-reveal{opacity:1;transform:none;transition:none}
+}
