@@ -987,3 +987,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .admin-distribution-card pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:var(--surface-soft);border-radius:12px;color:var(--ink);font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
 .admin-distribution-item{padding:20px 0;border-top:1px solid var(--line-soft)}
 .admin-distribution-item:first-of-type{border-top:0}
+
+.admin-section-tabs{display:flex;gap:8px;margin:22px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
+.admin-section-tabs button{padding:11px 17px;border:1px solid var(--line-soft);border-radius:999px;background:transparent;color:var(--muted-ink);font-size:13px;font-weight:600;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+.admin-section-tabs button.active{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.admin-section-tabs button:hover:not(.active){background:var(--surface-soft);color:var(--ink)}
+.outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+@media(max-width:520px){.admin-section-tabs{overflow-x:auto}.admin-section-tabs button{white-space:nowrap;flex:0 0 auto}}
