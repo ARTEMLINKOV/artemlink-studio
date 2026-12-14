@@ -121,6 +121,9 @@ assert.match(customerCookie, /artemlink_customer_session=/, "Customer session co
 const customerMe = await request("/api/customer/me", { cookie: customerCookie });
 expectStatus(customerMe, 200, "Customer session status");
 assert.equal(customerMe.data.customer.email, "customer@example.test");
+const customerDirectory = await request("/api/admin/customers", { cookie: ownerCookie });
+expectStatus(customerDirectory, 200, "Owner reads customer account directory");
+assert.equal(customerDirectory.data.customers[0]?.email, "customer@example.test");
 
 const presence = await request("/api/customer/presence", { method: "POST", cookie: customerCookie, body: { page: "client" } });
 expectStatus(presence, 200, "Customer online heartbeat");
