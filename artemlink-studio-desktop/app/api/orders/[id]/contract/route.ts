@@ -19,7 +19,7 @@ export async function POST(r:Request,c:{params:Promise<{id:string}>}) {
   const b = parsedBody.data as any;
   const versionHash = typeof b?.versionHash === 'string' ? b.versionHash : '';
   const signatureData = typeof b?.signatureData === 'string' ? b.signatureData : '';
-  const match = /^data:image\\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(signatureData);
+  const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(signatureData);
   if (!/^[a-f0-9]{64}$/i.test(versionHash) || !match || signatureData.length > 400_000) return NextResponse.json({ error: 'Нужна подпись на экране и актуальная редакция договора.' }, { status: 400 });
   const png = Buffer.from(match[1], 'base64');
   const pngMagic = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
