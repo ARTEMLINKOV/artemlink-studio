@@ -11,7 +11,7 @@ function allowedPushEndpoint(endpoint: string) {
     const url = new URL(endpoint);
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
     const host = url.hostname.toLowerCase();
-    return ['.fcm.googleapis.com','.push.apple.com','.push.services.mozilla.com','.notify.windows.com'].some(suffix => host.endsWith(suffix));
+    return host === 'fcm.googleapis.com' || ['.fcm.googleapis.com','.push.apple.com','.push.services.mozilla.com','.notify.windows.com'].some(suffix => host.endsWith(suffix));
   } catch { return false; }
 }
 
@@ -42,8 +42,6 @@ function encryptPayload(payload: Buffer, p256dh: string, auth: string) {
   const clientPublic = decode(p256dh);
   const authSecret = decode(auth);
   if (clientPublic.length !== 65 || authSecret.length !== 16) throw new Error('Некорректные ключи push-подписки.');
-  const receiver = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64url(clientPublic.subarray(1,33)), y: b64url(clientPublic.subarray(33,65)) }, format: 'jwk' });
-  const receiverJwk = receiver.export({ format: 'jwk' });
   const ecdh = crypto.createECDH('prime256v1');
   ecdh.generateKeys();
   const serverPublic = ecdh.getPublicKey();
