@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "ARTEMLINK STUDIO",
+  "short_name": "ARTEMLINK",
+  "description": "Сведение, мастеринг и музыкальная дистрибуция",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#171d1f",
+  "theme_color": "#171d1f"
+}
