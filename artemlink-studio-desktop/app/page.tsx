@@ -101,7 +101,7 @@ export default function Home() {
   const [onlineCustomers, setOnlineCustomers] = useState<any[]>([]);
 
   useEffect(() => {
-    const reset = new URLSearchParams(window.location.search).get("reset");
+    const reset = new URLSearchParams(window.location.hash.slice(1)).get("reset") || new URLSearchParams(window.location.search).get("reset");
     if (reset) { setCustomerResetToken(reset); setSection("client"); }
     setIsDesktopApp(typeof window !== "undefined" && "artemlinkDesktop" in window);
     fetch("/api/auth/me").then(r => r.json()).then(data => {
@@ -149,7 +149,7 @@ export default function Home() {
     const currentUrl = new URL(window.location.origin);
     const localHost = currentUrl.hostname === "localhost" || currentUrl.hostname === "127.0.0.1";
     const recoveryOrigin = localHost && serverStatus.lanAddresses?.[0] ? `http://${serverStatus.lanAddresses[0]}:3217` : window.location.origin;
-    const link = `${recoveryOrigin}/?reset=${encodeURIComponent(data.token)}`;
+    const link = `${recoveryOrigin}/#reset=${encodeURIComponent(data.token)}`;
     setIssuedResetLinks(current => ({ ...current, [requestId]: link }));
     try { await navigator.clipboard.writeText(link); setOwnerError("Одноразовая ссылка скопирована. Передай её владельцу аккаунта; срок действия — 30 минут."); }
     catch { setOwnerError(`Ссылка создана. Скопируй её и передай пользователю: ${link}`); }
