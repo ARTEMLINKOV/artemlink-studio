@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { CUSTOMER_COOKIE_NAME, isSameOriginRequest } from '../../../../lib/auth';
+import { CUSTOMER_COOKIE_NAME, isHttpsRequest, isSameOriginRequest } from '../../../../lib/auth';
 import { deleteCustomerSession } from '../../../../lib/store';
 
 export const runtime = 'nodejs';
@@ -12,7 +12,7 @@ export async function POST() {
   const response = NextResponse.json({ ok: true });
   response.cookies.set(CUSTOMER_COOKIE_NAME, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: await isHttpsRequest(),
     sameSite: 'lax',
     path: '/',
     maxAge: 0
