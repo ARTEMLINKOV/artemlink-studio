@@ -48,7 +48,7 @@ export default function Home() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [country, setCountry] = useState<Country>("Беларусь");
   const [countryOpen, setCountryOpen] = useState(false);
-  const [section, setSection] = useState<"home" | "client" | "owner">("home");
+  const [section, setSection] = useState<"home" | "client" | "owner" | "distribution">("home");
   const [samples, setSamples] = useState<Sample[]>([]);
   const [customer, setCustomer] = useState<{id:string;name:string;email:string}|null>(null);
   const [customerMode, setCustomerMode] = useState<"login"|"register">("register");
@@ -108,6 +108,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [track, setTrack] = useState("");
   const [brief, setBrief] = useState("");
+  const [distributionDraft, setDistributionDraft] = useState({releaseTitle:"",artist:"",featuredArtists:"",releaseType:"Single",genre:"",subgenre:"",language:"Русский",releaseDate:"",label:"",copyrightC:"",copyrightP:"",composer:"",lyricist:"",explicit:"Нет",territory:"Весь мир",platforms:"Spotify, Apple Music, YouTube Music, Deezer",coverUrl:"",notes:""});
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [notice, setNotice] = useState("");
   const [contractOpen, setContractOpen] = useState(false);
@@ -510,6 +511,25 @@ export default function Home() {
 
   const currency = useMemo(() => country === "Беларусь" ? "BYN" : country === "Россия" ? "RUB" : country === "Украина" ? "UAH" : country === "Казахстан" ? "KZT" : "валюта по согласованию", [country]);
 
+  async function createDistributionRequest() {
+    if (!customer) { setNotice("Чтобы отправить релиз, сначала войди или создай аккаунт."); setSection("client"); return; }
+    const d = distributionDraft;
+    if (!d.releaseTitle.trim() || !d.artist.trim() || !d.genre.trim() || !d.releaseDate || !d.composer.trim()) {
+      setNotice("Заполни название релиза, основного исполнителя, жанр, дату выхода и авторов музыки.");
+      return;
+    }
+    setNotice("Отправляем данные релиза…");
+    const metadata = { ...d, platforms: d.platforms.split(",").map(x=>x.trim()).filter(Boolean) };
+    try {
+      const response = await fetch("/api/orders", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:customer.name,email:customer.email,country,service:"Дистрибуция",track:d.releaseTitle,brief:JSON.stringify(metadata,null,2)}) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось отправить релиз.");
+      setNotice("Заявка на дистрибуцию отправлена. Мы проверим метаданные и свяжемся с тобой по дальнейшим материалам.");
+      await loadCustomerOrders();
+      setSection("client");
+    } catch(error) { setNotice(error instanceof Error ? error.message : "Не удалось отправить заявку."); }
+  }
+
   async function createOrder() {
     if (!customer) { setNotice("Сначала создай аккаунт или войди в личный кабинет."); return; }
     if (!name.trim() || !email.trim() || !track.trim()) {
@@ -579,7 +599,7 @@ export default function Home() {
           </button>
           <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)}>{country}<ChevronDownIcon /></button>
           {isDesktopApp && <button className="outline-btn" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр сайта" : "Управление"}</button>}
-          <button className="outline-btn" onClick={() => setSection("client")}><UserIcon /> Личный кабинет</button><button className="outline-btn" onClick={()=>setSupportOpen(true)}><SupportIcon /> Поддержка</button>
+          <button className="outline-btn distribution-nav" onClick={() => setSection("distribution")}>Дистрибуция <ArrowIcon /></button><button className="outline-btn" onClick={() => setSection("client")}><UserIcon /> Личный кабинет</button><button className="outline-btn" onClick={()=>setSupportOpen(true)}><SupportIcon /> Поддержка</button>
         </div>
       </header>
 
@@ -593,9 +613,9 @@ export default function Home() {
           <div className="hero-copy">
             <div className="eyebrow"><span className="dot"/> СВЕДЕНИЕ · МАСТЕРИНГ · МУЗЫКАЛЬНАЯ ДИСТРИБУЦИЯ</div>
             <h1>Твой звук.<br/><span>Твоя музыка.</span></h1>
-            <p className="lead">Работаю со звуком от первого баланса до готового релиза. Можно начать с одного трека или обсудить весь путь — спокойно разберём материал, задачу и подходящий формат работы.</p>
-            <p className="hero-proof">7 ЛЕТ В АУДИО · ЛИЧНАЯ РАБОТА НАД КАЖДЫМ ПРОЕКТОМ</p>
-            <div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Обсудить проект <b><ArrowIcon /></b></button><a className="text-link" href="#portfolio">Слушать примеры <span><ArrowIcon direction="down" /></span></a></div>
+            <p className="lead">Доводим музыку до профессионального звучания и помогаем выпустить её на стриминговых площадках. Сведение, мастеринг и дистрибуция — в одной студии, с понятным процессом и вниманием к каждой детали.</p>
+            <p className="hero-proof">7 ЛЕТ ОПЫТА В ЗВУКЕ · ОТ ПЕРВЫХ ПРАВОК ДО ГОТОВОГО РЕЛИЗА</p>
+            <div className="hero-buttons"><button className="primary-btn" onClick={() => {setService("Сведение");setSection("client");}}>Заказать сведение <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => {setService("Мастеринг");setSection("client");}}>Заказать мастеринг <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => setSection("distribution")}>Отправить релиз <b><ArrowIcon /></b></button><a className="text-link" href="#portfolio">Слушать примеры <span><ArrowIcon direction="down" /></span></a></div>
             <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
           </div>
           <div className="hero-art">
@@ -613,12 +633,12 @@ export default function Home() {
             <button role="tab" aria-selected={serviceTab==="distribution"} className={serviceTab==="distribution"?"active":""} onClick={()=>setServiceTab("distribution")}>ДИСТРИБУЦИЯ</button>
           </div>
           {serviceTab==="mixing" ? <div className="service-grid">
-            <article className="service-card"><span className="number">01 / MIX</span><div className="service-icon"><ServiceGlyph kind="mix" /></div><h3>Сведение</h3><p>Работаю с балансом, пространством, панорамой и динамикой, чтобы вокал и инструменты звучали как единое целое. Учитываю жанр, референсы и характер самой записи.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Обсудить сведение <ArrowIcon /></a></article>
-            <article className="service-card"><span className="number">02 / MASTER</span><div className="service-icon"><ServiceGlyph kind="master" /></div><h3>Мастеринг</h3><p>Проверяю тональный баланс и динамику, подготавливаю финальный мастер и нужные форматы файлов. Цель — сохранить характер микса и сделать его готовым к выпуску.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Посмотреть условия <ArrowIcon /></a></article>
-            <article className="service-card service-cross-sell"><span className="number">03 / RELEASE</span><div className="service-icon"><ServiceGlyph kind="release" /></div><h3>От мастера до релиза</h3><p>Когда звучание готово, можно продолжить работу: подготовить метаданные и отправить релиз на дистрибуцию. Не придётся заново объяснять задачу другому исполнителю.</p><a onClick={() => {setService("Комплексный релиз"); setSection("client");}}>Собрать полный релиз <ArrowIcon /></a></article>
+            <article className="service-card"><span className="number">01 / MIX</span><div className="service-icon"><ServiceGlyph kind="mix" /></div><h3>Сведение</h3><p>Собираем вокал и инструменты в цельное, объёмное звучание. Выстраиваем баланс, глубину и динамику с учётом жанра, референсов и характера твоей музыки.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Обсудить сведение <ArrowIcon /></a></article>
+            <article className="service-card"><span className="number">02 / MASTER</span><div className="service-icon"><ServiceGlyph kind="master" /></div><h3>Мастеринг</h3><p>Доводим готовый микс до финального звучания: контролируем тональный баланс, динамику и громкость, готовим мастер-файлы для релиза и стриминговых площадок.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Посмотреть условия <ArrowIcon /></a></article>
+            <article className="service-card service-cross-sell"><span className="number">03 / RELEASE</span><div className="service-icon"><ServiceGlyph kind="release" /></div><h3>От мастера до релиза</h3><p>Помогаем подготовить релиз к отправке: проверяем аудио, собираем метаданные и сопровождаем подготовку к публикации на цифровых площадках.</p><a onClick={() => {setService("Комплексный релиз"); setSection("client");}}>Собрать полный релиз <ArrowIcon /></a></article>
           </div> : <div className="distribution-layout">
-            <div className="distribution-intro"><span className="number">01 / DISTRIBUTION</span><h3>Выпусти музыку<br/>на стриминговые площадки.</h3><p>Помогу собрать всё необходимое для выпуска: аудио, обложку и данные релиза. Разберём требования выбранного дистрибьютора и подготовим материалы к подаче.</p><button className="primary-btn" onClick={()=>{setService("Дистрибуция");setSection("client");}}>Узнать о дистрибуции <ArrowIcon /></button></div>
-            <div className="distribution-details"><div><b>01 · ПОДГОТОВКА</b><p>Проверка финального аудио, обложки, названия релиза, артистов, авторов и других метаданных.</p></div><div><b>02 · ПРОВЕРКА ПРАВ</b><p>Уточнение прав на композицию, исполнение, семплы и визуальные материалы до подачи.</p></div><div><b>03 · ПОДАЧА РЕЛИЗА</b><p>Подготовка данных и сопровождение отправки через согласованный канал дистрибуции.</p></div><div><b>04 · КОНТРОЛЬ</b><p>Проверка статуса и помощь с исправлениями, если площадка или дистрибьютор вернули материалы.</p></div><p className="distribution-note">Важно: сроки, список площадок, условия выплат и доступность отдельных функций определяются выбранным дистрибьютором. Мы не обещаем гарантированные прослушивания или попадание в редакционные плейлисты.</p><button className="outline-btn" onClick={()=>{setService("Комплексный релиз");setSection("client");}}>Нужны и сведение, и дистрибуция <ArrowIcon /></button></div>
+            <div className="distribution-intro"><span className="number">01 / DISTRIBUTION</span><h3>Выпусти музыку<br/>на стриминговые площадки.</h3><p>Помогу собрать всё необходимое для выпуска: аудио, обложку и данные релиза. Разберём требования выбранного дистрибьютора и подготовим материалы к подаче.</p><button className="primary-btn" onClick={()=>setSection("distribution")>Оформить дистрибуцию <ArrowIcon /></button></div>
+            <div className="distribution-details"><div><b>01 · ПОДГОТОВКА</b><p>Проверка финального аудио, обложки, названия релиза, артистов, авторов и других метаданных.</p></div><div><b>02 · ПРОВЕРКА ПРАВ</b><p>Уточнение прав на композицию, исполнение, семплы и визуальные материалы до подачи.</p></div><div><b>03 · ПОДАЧА РЕЛИЗА</b><p>Подготовка данных и сопровождение отправки через согласованный канал дистрибуции.</p></div><div><b>04 · КОНТРОЛЬ</b><p>Проверка статуса и помощь с исправлениями, если площадка или дистрибьютор вернули материалы.</p></div><p className="distribution-note">Важно: сроки, список площадок, условия выплат и доступность отдельных функций определяются выбранным дистрибьютором. Мы не обещаем гарантированные прослушивания или попадание в редакционные плейлисты.</p><button className="outline-btn" onClick={()=>setSection("distribution")>Нужны и сведение, и дистрибуция <ArrowIcon /></button></div>
           </div>}
         </section>
 
@@ -632,6 +652,43 @@ export default function Home() {
         <section className="cta"><div><div className="eyebrow">ЕСТЬ ИДЕЯ ИЛИ ГОТОВЫЙ ТРЕК?</div><h2>Обсудим, что нужно<br/>твоей музыке.</h2></div><button className="primary-btn" onClick={() => setSection("client")}>Обсудить задачу <ArrowIcon /></button></section>
       </>}
 
+
+      {section === "distribution" && <section className="workspace distribution-page">
+        <button className="back" onClick={()=>{setSection("home");setNotice("");}}><ArrowIcon direction="left"/> На главную</button>
+        <div className="eyebrow">ARTEMLINK STUDIO / DIGITAL DISTRIBUTION</div>
+        <h1 className="workspace-title">Подготовим твой релиз<br/>к выходу на площадках.</h1>
+        <p className="distribution-page-lead">Заполни информацию о релизе. Мы проверим метаданные, уточним недостающие материалы и свяжемся с тобой перед отправкой.</p>
+        {!customer && <div className="notice">Для отправки заявки нужен аккаунт. <button className="text-link" onClick={()=>setSection("client")}>Войти или зарегистрироваться <ArrowIcon/></button></div>}
+        <div className="distribution-form">
+          <div className="distribution-form-section"><span className="number">01 / РЕЛИЗ</span><h2>Основная информация</h2>
+            <label>Название релиза *<input value={distributionDraft.releaseTitle} onChange={e=>setDistributionDraft(v=>({...v,releaseTitle:e.target.value}))} placeholder="Название трека или альбома"/></label>
+            <label>Тип релиза *<select value={distributionDraft.releaseType} onChange={e=>setDistributionDraft(v=>({...v,releaseType:e.target.value}))}>{["Single","EP","Album","Compilation"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label>Основной исполнитель *<input value={distributionDraft.artist} onChange={e=>setDistributionDraft(v=>({...v,artist:e.target.value}))} placeholder="Имя артиста / название проекта"/></label>
+            <label>Приглашённые исполнители<input value={distributionDraft.featuredArtists} onChange={e=>setDistributionDraft(v=>({...v,featuredArtists:e.target.value}))} placeholder="Через запятую, если есть"/></label>
+            <label>Основной жанр *<input value={distributionDraft.genre} onChange={e=>setDistributionDraft(v=>({...v,genre:e.target.value}))} placeholder="Например, Hip-Hop / Rap"/></label>
+            <label>Дополнительный жанр<input value={distributionDraft.subgenre} onChange={e=>setDistributionDraft(v=>({...v,subgenre:e.target.value}))} placeholder="Необязательно"/></label>
+            <label>Язык релиза<select value={distributionDraft.language} onChange={e=>setDistributionDraft(v=>({...v,language:e.target.value}))}>{["Русский","Английский","Белорусский","Украинский","Инструментальный","Другой"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label>Желаемая дата выхода *<input type="date" value={distributionDraft.releaseDate} onChange={e=>setDistributionDraft(v=>({...v,releaseDate:e.target.value}))}/></label>
+          </div>
+          <div className="distribution-form-section"><span className="number">02 / ПРАВА И АВТОРСТВО</span><h2>Авторы и правообладатели</h2>
+            <label>Композитор / автор музыки *<input value={distributionDraft.composer} onChange={e=>setDistributionDraft(v=>({...v,composer:e.target.value}))} placeholder="ФИО или творческий псевдоним"/></label>
+            <label>Автор текста<input value={distributionDraft.lyricist} onChange={e=>setDistributionDraft(v=>({...v,lyricist:e.target.value}))} placeholder="Если есть текст"/></label>
+            <label>Лейбл<input value={distributionDraft.label} onChange={e=>setDistributionDraft(v=>({...v,label:e.target.value}))} placeholder="Самостоятельный релиз / название лейбла"/></label>
+            <label>℗ Год и владелец мастер-записи<input value={distributionDraft.copyrightP} onChange={e=>setDistributionDraft(v=>({...v,copyrightP:e.target.value}))} placeholder="2026 Имя правообладателя"/></label>
+            <label>© Год и владелец авторских прав<input value={distributionDraft.copyrightC} onChange={e=>setDistributionDraft(v=>({...v,copyrightC:e.target.value}))} placeholder="2026 Имя автора"/></label>
+            <label>Есть ли ненормативная лексика?<select value={distributionDraft.explicit} onChange={e=>setDistributionDraft(v=>({...v,explicit:e.target.value}))}><option>Нет</option><option>Да</option><option>Есть версии clean и explicit</option></select></label>
+            <label>Территория распространения<select value={distributionDraft.territory} onChange={e=>setDistributionDraft(v=>({...v,territory:e.target.value}))}><option>Весь мир</option><option>Выбранные страны — обсудим отдельно</option></select></label>
+          </div>
+          <div className="distribution-form-section"><span className="number">03 / ПЛОЩАДКИ И МАТЕРИАЛЫ</span><h2>Где должна появиться музыка</h2>
+            <label>Площадки через запятую<input value={distributionDraft.platforms} onChange={e=>setDistributionDraft(v=>({...v,platforms:e.target.value}))} placeholder="Spotify, Apple Music, YouTube Music…"/></label>
+            <label>Ссылка на обложку (если уже загружена)<input type="url" value={distributionDraft.coverUrl} onChange={e=>setDistributionDraft(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
+            <label>Дополнительная информация<textarea rows={4} value={distributionDraft.notes} onChange={e=>setDistributionDraft(v=>({...v,notes:e.target.value}))} placeholder="Ссылки на профили артиста, пожелания, особенности релиза…"/></label>
+            <p className="muted">После отправки заявки мы запросим мастер-файл и обложку в нужном формате, проверим требования площадок и уточним финальные данные. Не отправляй чужие материалы без разрешения правообладателей.</p>
+            <button className="primary-btn" onClick={createDistributionRequest} disabled={!customer}>Отправить релиз на проверку <ArrowIcon/></button>
+            {notice && <p className="notice">{notice}</p>}
+          </div>
+        </div>
+      </section>}
       {section === "client" && <section className="workspace">
         <button className="back" onClick={() => {setSection("home");setNotice("");}}><ArrowIcon direction="left" /> На главную</button>
         <div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">{customer?"Твои проекты":"Личный кабинет"}</h1>
