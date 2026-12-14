@@ -10,13 +10,16 @@ const require = createRequire(import.meta.url);
 const { shouldBlockOwnerRequest } = require("../electron/network-guard.cjs");
 
 const ownerRouteCases = [
+  ["/api/auth/setup", "POST"],
   ["/api/auth/me", "GET"],
   ["/api/auth/login", "POST"],
   ["/api/auth/password", "POST"],
   ["/api/admin/audit", "GET"],
   ["/api/orders", "GET"],
+  ["/api/orders/order-1", "PATCH"],
   ["/api/orders/order-1/payment", "PATCH"],
   ["/api/orders/order-1/contract", "PUT"],
+  ["/api/orders/order-1/versions", "POST"],
   ["/api/settings/upload-destination", "GET"],
   ["/api/socials", "PUT"],
   ["/api/support", "GET"]
