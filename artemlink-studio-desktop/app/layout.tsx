@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "ARTEMLINK STUDIO — Сведение и дистрибуция",
-  description: "Сведение, мастеринг и музыкальная дистрибуция. Заказы, файлы и договоры в одном месте."
+  description: "Сведение, мастеринг и музыкальная дистрибуция. Заказы, файлы и договоры в одном месте.",
+  manifest: "/manifest.webmanifest"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
