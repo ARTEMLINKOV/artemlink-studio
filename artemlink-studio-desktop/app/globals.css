@@ -252,3 +252,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .primary-btn::after{display:none}
   .motion-reveal{opacity:1;transform:none;transition:none}
 }
+
+
+/* Customer notifications and push controls. */
+.notification-inbox,.notification-admin{margin-bottom:30px}
+.push-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-block:1px solid var(--line);margin:14px 0}
+.push-controls>div{display:grid;gap:6px}
+.push-controls b{font-size:10px;letter-spacing:.12em;color:var(--soft)}
+.push-controls small{font-size:11px;color:var(--muted);line-height:1.6}
+.customer-notification{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:17px 0;border-bottom:1px solid var(--line)}
+.customer-notification>div{min-width:0}
+.customer-notification b{font-size:14px}
+.customer-notification p{font-size:12px;line-height:1.7;color:var(--soft);margin:7px 0}
+.customer-notification small{font-size:10px;color:var(--muted)}
+.customer-notification.unread{border-left:2px solid var(--accent);padding-left:13px}
+.customer-notification.read{opacity:.68}
+.notification-admin .admin-password{margin:14px 0}
+.notification-admin input,.notification-admin textarea,.notification-admin select{width:100%;background:#171d1f;border:1px solid #596769;color:#f4f5ee;padding:13px;font:inherit;font-size:13px;letter-spacing:0;min-width:0}
+.notification-admin textarea{resize:vertical;line-height:1.6}
+.notification-admin .primary-btn{margin:10px 0}
+@media(max-width:600px){.push-controls,.customer-notification{align-items:stretch;flex-direction:column}.push-controls .outline-btn,.customer-notification .outline-btn{width:100%}}
