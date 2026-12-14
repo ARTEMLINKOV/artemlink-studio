@@ -29,6 +29,13 @@ export default function Home() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPassword, setCustomerPassword] = useState("");
+  const [customerForgotMode, setCustomerForgotMode] = useState(false);
+  const [customerResetToken, setCustomerResetToken] = useState("");
+  const [customerResetPassword, setCustomerResetPassword] = useState("");
+  const [customerResetConfirm, setCustomerResetConfirm] = useState("");
+  const [customerResetNotice, setCustomerResetNotice] = useState("");
+  const [passwordResetRequests, setPasswordResetRequests] = useState<any[]>([]);
+  const [issuedResetLinks, setIssuedResetLinks] = useState<Record<string,string>>({});
   const [customerError, setCustomerError] = useState("");
   const [customerBusy, setCustomerBusy] = useState(false);
   const [customerOrders, setCustomerOrders] = useState<any[]>([]);
@@ -91,6 +98,8 @@ export default function Home() {
   const [onlineCustomers, setOnlineCustomers] = useState<any[]>([]);
 
   useEffect(() => {
+    const reset = new URLSearchParams(window.location.search).get("reset");
+    if (reset) setCustomerResetToken(reset);
     setIsDesktopApp(typeof window !== "undefined" && "artemlinkDesktop" in window);
     fetch("/api/auth/me").then(r => r.json()).then(data => {
       setOwnerAuthenticated(Boolean(data.authenticated));
@@ -126,6 +135,20 @@ export default function Home() {
     const response = await fetch("/api/orders", { cache: "no-store" });
     if (response.ok) { const data = await response.json(); setOrders(data.orders || []); setArchivedOrders(data.archivedOrders || []); }
   }
+  async function loadPasswordResetRequests() {
+    const response = await fetch("/api/admin/password-resets", { cache: "no-store" });
+    if (response.ok) { const data = await response.json(); setPasswordResetRequests(data.requests || []); }
+  }
+  async function issuePasswordResetLink(requestId: string) {
+    const response = await fetch("/api/admin/password-resets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId }) });
+    const data = await response.json();
+    if (!response.ok) { setOwnerError(data.error || "Не удалось создать ссылку восстановления."); return; }
+    const link = `${window.location.origin}/?reset=${encodeURIComponent(data.token)}`;
+    setIssuedResetLinks(current => ({ ...current, [requestId]: link }));
+    try { await navigator.clipboard.writeText(link); setOwnerError("Одноразовая ссылка скопирована. Передай её владельцу аккаунта; срок действия — 30 минут."); }
+    catch { setOwnerError(`Ссылка создана. Скопируй её и передай пользователю: ${link}`); }
+    await loadPasswordResetRequests();
+  }
   async function loadOnlineCustomers() {
     const response = await fetch("/api/admin/online", { cache: "no-store" });
     if (response.ok) { const data = await response.json(); setOnlineCustomers(data.customers || []); }
@@ -137,6 +160,28 @@ export default function Home() {
     await loadOrders();
   }
 
+  async function requestCustomerPasswordReset() {
+    setCustomerResetNotice("");
+    if (!/^\\S+@\\S+\\.\\S+$/.test(customerEmail.trim())) { setCustomerResetNotice("Укажи корректный e-mail аккаунта."); return; }
+    try {
+      const response = await fetch("/api/customer/password/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail.trim() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось отправить запрос.");
+      setCustomerResetNotice(data.message || "Запрос передан администратору.");
+    } catch (error) { setCustomerResetNotice(error instanceof Error ? error.message : "Ошибка запроса."); }
+  }
+  async function completeCustomerPasswordReset() {
+    setCustomerResetNotice("");
+    if (customerResetPassword.length < 12 || customerResetPassword !== customerResetConfirm) { setCustomerResetNotice("Пароль должен быть не короче 12 символов, а подтверждение должно совпадать."); return; }
+    try {
+      const response = await fetch("/api/customer/password/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: customerResetToken, password: customerResetPassword }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось изменить пароль.");
+      setCustomerResetPassword(""); setCustomerResetConfirm(""); setCustomerResetToken(""); setCustomerMode("login");
+      window.history.replaceState({}, "", window.location.pathname);
+      setCustomerResetNotice(data.message || "Пароль изменён. Войди с новым паролем.");
+    } catch (error) { setCustomerResetNotice(error instanceof Error ? error.message : "Ошибка восстановления."); }
+  }
   async function customerAuth() {
     setCustomerBusy(true); setCustomerError("");
     try {
@@ -258,7 +303,7 @@ export default function Home() {
     }
   }
 
-  useEffect(() => { if (section === "owner" && ownerAuthenticated) { loadOrders(); loadOnlineCustomers(); loadUploadDestination(); loadServerSettings(); loadSupportThreads(); loadAuditEvents(); fetch("/api/admin/portfolio").then(r=>r.json()).then(d=>setSamples(d.samples||[])).catch(()=>{}); } }, [section, ownerAuthenticated]);
+  useEffect(() => { if (section === "owner" && ownerAuthenticated) { loadOrders(); loadOnlineCustomers(); loadPasswordResetRequests(); loadUploadDestination(); loadServerSettings(); loadSupportThreads(); loadAuditEvents(); fetch("/api/admin/portfolio").then(r=>r.json()).then(d=>setSamples(d.samples||[])).catch(()=>{}); } }, [section, ownerAuthenticated]);
   useEffect(() => {
     if (section !== "owner" || !ownerAuthenticated) return;
     const timer = window.setInterval(() => { void loadOnlineCustomers(); }, 15000);
@@ -397,7 +442,7 @@ export default function Home() {
       {section === "client" && <section className="workspace">
         <button className="back" onClick={() => {setSection("home");setNotice("");}}>← На главную</button>
         <div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">{customer?"ТВОИ ПРОЕКТЫ.":"ВОЙТИ ИЛИ СОЗДАТЬ АККАУНТ."}</h1>
-        {!customer ? <div className="customer-auth-card"><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?"Создать аккаунт ↗":"Войти ↗"}</button>{customerError&&<p className="notice">{customerError}</p>}<small>Аккаунт нужен, чтобы видеть свои заказы, получать версии миксов и общаться по проекту.</small></div> : <><div className="customer-welcome"><span>{customer.name} · {customer.email}</span><button className="outline-btn" onClick={customerLogout}>Выйти</button></div><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}>↻ Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Стоимость: {o.price}</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
+        {!customer ? <div className="customer-auth-card">{customerResetToken ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>НОВЫЙ ПАРОЛЬ.</h2><label>НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetPassword} onChange={e=>setCustomerResetPassword(e.target.value)} placeholder="Не менее 12 символов"/></label><label>ПОВТОРИ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetConfirm} onChange={e=>setCustomerResetConfirm(e.target.value)} placeholder="Повтори новый пароль"/></label><button className="primary-btn" onClick={completeCustomerPasswordReset}>Сохранить новый пароль ↗</button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : customerForgotMode ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>ЗАБЫЛИ ПАРОЛЬ?</h2><p className="muted">Укажи e-mail аккаунта. Если он зарегистрирован, запрос появится у администратора, который сможет выдать одноразовую ссылку восстановления.</p><label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><button className="primary-btn" onClick={requestCustomerPasswordReset}>Отправить запрос ↗</button><button className="outline-btn" onClick={()=>{setCustomerForgotMode(false);setCustomerResetNotice("");}}>Назад ко входу</button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : <><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?"Создать аккаунт ↗":"Войти ↗"}</button>{customerMode==="login"&&<button className="text-link" onClick={()=>{setCustomerForgotMode(true);setCustomerResetNotice("");}}>Забыли пароль?</button>}{customerError&&<p className="notice">{customerError}</p>}<small>Аккаунт нужен, чтобы видеть свои заказы, получать версии миксов и общаться по проекту.</small></>}</div> : <><div className="customer-welcome"><span>{customer.name} · {customer.email}</span><button className="outline-btn" onClick={customerLogout}>Выйти</button></div><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}>↻ Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Стоимость: {o.price}</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
         <div className="new-order-title"><div className="eyebrow">{customer?"НОВЫЙ ПРОЕКТ":"СНАЧАЛА ВОЙДИ В АККАУНТ"}</div><h2>НОВЫЙ ЗАКАЗ.</h2></div>
         <div className="form-layout"><div className="form-main">
           <label>ТВОЁ ИМЯ<input value={name} readOnly={Boolean(customer)} onChange={e=>setName(e.target.value)} placeholder="Как к тебе обращаться"/></label>
@@ -457,6 +502,7 @@ export default function Home() {
           <div className="admin-grid"><div className="admin-card"><span>ПОРТФОЛИО</span><strong>{samples.length}</strong><p>Примеров в базе данных</p></div><div className="admin-card"><span>ВСЕ ЗАКАЗЫ</span><strong>{orders.length}</strong><p>Сохранены на этом компьютере</p></div><div className="admin-card"><span>НОВЫЕ ЗАКАЗЫ</span><strong>{orders.filter(o=>o.status==="Новый").length}</strong><p>Требуют внимания</p><button className="outline-btn" onClick={loadOrders}>Обновить список</button></div></div>
           <div className="orders-panel"><div className="orders-title"><h2>УПРАВЛЕНИЕ ПОРТФОЛИО</h2></div><div className="portfolio-admin-form"><input placeholder="Название трека" value={portfolioDraft.title} onChange={e=>setPortfolioDraft(v=>({...v,title:e.target.value}))}/><input placeholder="Исполнитель" value={portfolioDraft.artist} onChange={e=>setPortfolioDraft(v=>({...v,artist:e.target.value}))}/><input placeholder="Жанр" value={portfolioDraft.genre} onChange={e=>setPortfolioDraft(v=>({...v,genre:e.target.value}))}/><textarea placeholder="Описание / особенности сведения" value={portfolioDraft.description} onChange={e=>setPortfolioDraft(v=>({...v,description:e.target.value}))}/><label>Исходник (необязательно)<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioOriginal(e.target.files?.[0]||null)}/></label><label>Обработанная версия<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioMixed(e.target.files?.[0]||null)}/></label><button className="primary-btn" onClick={addPortfolio}>Добавить пример в портфолио ↗</button></div>{samples.map(s=><div className="portfolio-admin-row editable" key={s.id}><div className="portfolio-edit-fields"><input value={s.title} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,title:e.target.value}:x))}/><input value={s.artist} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,artist:e.target.value}:x))}/><input value={s.genre} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,genre:e.target.value}:x))}/><textarea value={s.description||""} onChange={e=>setSamples(v=>v.map(x=>x.id===s.id?{...x,description:e.target.value}:x))}/><label>Заменить исходник<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioReplaceFiles(v=>({...v,[s.id]:{...v[s.id],original:e.target.files?.[0]||null}}))}/></label><label>Заменить обработанную версию<input type="file" accept=".wav,.mp3,.flac,.aiff,.aif" onChange={e=>setPortfolioReplaceFiles(v=>({...v,[s.id]:{...v[s.id],mixed:e.target.files?.[0]||null}}))}/></label><button className="outline-btn" onClick={()=>savePortfolioEdit(s)}>Сохранить изменения</button></div><button className="outline-btn danger-btn" onClick={()=>removePortfolio(s.id)}>Удалить</button></div>)}</div>
           <div className="orders-panel"><div className="orders-title"><h2>СОЦИАЛЬНЫЕ СЕТИ</h2><button className="outline-btn" onClick={saveSocialLinks}>Сохранить</button></div>{socialLinks.map((link,i)=><div className="social-admin-row" key={link.id}><input value={link.platform} onChange={e=>setSocialLinks(v=>v.map((x,j)=>j===i?{...x,platform:e.target.value}:x))}/><input value={link.url} onChange={e=>setSocialLinks(v=>v.map((x,j)=>j===i?{...x,url:e.target.value}:x))}/><button className="outline-btn" onClick={()=>setSocialLinks(v=>v.filter((_,j)=>j!==i))}>×</button></div>)}<div className="social-admin-row"><input value={socialDraft.platform} onChange={e=>setSocialDraft(v=>({...v,platform:e.target.value}))} placeholder="Telegram / Instagram"/><input value={socialDraft.url} onChange={e=>setSocialDraft(v=>({...v,url:e.target.value}))} placeholder="https://…"/><button className="outline-btn" onClick={()=>{if(socialDraft.platform&&socialDraft.url){setSocialLinks(v=>[...v,{id:crypto.randomUUID(),...socialDraft}]);setSocialDraft({platform:"Telegram",url:""});}}}>Добавить</button></div></div>
+          <div className="orders-panel"><div className="orders-title"><h2>ВОССТАНОВЛЕНИЕ АККАУНТОВ</h2><button className="outline-btn" onClick={loadPasswordResetRequests}>↻ Обновить</button></div>{passwordResetRequests.length===0?<p className="muted">Новых запросов на восстановление нет.</p>:passwordResetRequests.map(r=><div className="order-row" key={r.id}><div className="order-main"><b>{r.name}</b><span>{r.email}</span><small>Запрос: {new Date(r.createdAt).toLocaleString("ru-RU")}{r.linkIssued?" · Ссылка уже выдана":""}</small></div><div>{issuedResetLinks[r.id]?<a className="text-link" href={issuedResetLinks[r.id]}>{"Ссылка создана · 30 минут"}</a>:<button className="outline-btn" onClick={()=>issuePasswordResetLink(r.id)}>Создать ссылку</button>}</div></div>)}</div>
           <div className="orders-panel"><div className="orders-title"><h2>ОБРАЩЕНИЯ В ПОДДЕРЖКУ</h2><button className="outline-btn" onClick={loadSupportThreads}>↻ Обновить</button></div>{supportThreads.map(t=><button className="support-thread-row" key={t.id} onClick={()=>loadAdminSupport(t.id)}>{t.name} · {t.email} · {new Date(t.updatedAt).toLocaleString("ru-RU")}</button>)}{selectedSupportThread&&<><div className="support-chat-log">{supportMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={supportReply} onChange={e=>setSupportReply(e.target.value)} placeholder="Ответ клиенту…"/><button className="primary-btn" onClick={sendAdminSupportReply}>Ответить</button></>}</div>
           <div className="orders-panel"><div className="orders-title"><h2>ПОЛЬЗОВАТЕЛИ ОНЛАЙН · {onlineCustomers.length}</h2><button className="outline-btn" onClick={loadOnlineCustomers}>↻ Обновить</button></div>{onlineCustomers.length===0?<p className="muted">Сейчас активных пользователей нет.</p>:onlineCustomers.map(u=><div className="order-row" key={u.id}><div className="order-main"><b>{u.name}</b><span>{u.email}</span><small>Активность: {new Date(u.lastSeen).toLocaleString("ru-RU")} · Раздел: {u.currentPage||"сайт"}</small></div><span className="online-indicator">● В сети</span></div>)}</div>
           <div className="orders-panel"><div className="orders-title"><h2>{showArchivedOrders?"АРХИВ ЗАКАЗОВ":"ЗАКАЗЫ КЛИЕНТОВ"}</h2><div><button className="outline-btn" onClick={()=>setShowArchivedOrders(v=>!v)}>{showArchivedOrders?"Показать активные":"Архив заказов"}</button> <button className="outline-btn" onClick={loadOrders}>↻ Обновить</button></div></div>
