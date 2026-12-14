@@ -414,3 +414,16 @@ footer{border-color:#2b3543;color:#9eabbd;font-size:10px}
  .topbar{background:rgba(17,21,27,.96)}
 }
 @media(prefers-reduced-motion:reduce){.disc,.disc-inner,.hero-art::before{animation:none!important}}
+
+
+/* Final icon and status details. */
+.close-icon{width:17px;height:17px;margin:0;vertical-align:middle}
+.modal-close{display:grid;place-items:center;width:36px;height:36px;border-radius:8px}
+.modal-close:hover,.support-widget-head button:hover{background:rgba(145,173,255,.1)}
+.support-fab{display:grid;place-items:center}
+.support-icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.online-indicator{display:inline-flex;align-items:center;gap:7px;color:#b6c3d6!important;font-size:10px;letter-spacing:.02em}
+.online-indicator::before{content:"";width:7px;height:7px;border-radius:50%;background:#91adff;box-shadow:0 0 0 3px rgba(145,173,255,.12)}
+.online-indicator.is-offline::before{background:#778397;box-shadow:none}
+.country-btn{display:inline-flex;align-items:center;gap:4px}
+@media(max-width:800px){.online-indicator{white-space:nowrap}}
