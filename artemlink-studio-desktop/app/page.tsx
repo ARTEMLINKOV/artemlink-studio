@@ -754,6 +754,7 @@ export default function Home() {
             {orders.filter(o=>o.service==="Дистрибуция").length===0 ? <p className="muted">Заявок на дистрибуцию пока нет.</p> : orders.filter(o=>o.service==="Дистрибуция").map(order=><article className="admin-distribution-item" key={order.id}>
               <div className="orders-title"><div><h3>{order.track}</h3><p className="muted">{order.name} · {order.email} · {new Date(order.createdAt).toLocaleString("ru-RU")}</p></div><span className="online-indicator">{order.status}</span></div>
               <pre>{order.brief}</pre>
+              {order.files && order.files.length>0 && <div className="order-files"><b>ФАЙЛЫ РЕЛИЗА</b>{order.files.map(file=><a key={file.id} href={"/api/files/"+file.id}>{file.originalName} · {(file.size/1024/1024).toFixed(1)} МБ <ArrowIcon direction="down"/></a>)}</div>}
               <button className="outline-btn" onClick={()=>loadOrderChat(order.id)}>Открыть чат заявки <ArrowIcon/></button>
             </article>)}
           </div>
