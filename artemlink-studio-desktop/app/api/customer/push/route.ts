@@ -25,7 +25,9 @@ export async function POST(request: Request) {
     const url = new URL(endpoint);
     const host = url.hostname.toLowerCase();
     const allowed = host === 'fcm.googleapis.com' || ['.fcm.googleapis.com','.push.apple.com','.push.services.mozilla.com','.notify.windows.com'].some(suffix => host.endsWith(suffix));
-    if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed || p256dh.length > 256 || auth.length > 128 || !p256dh || !auth) throw new Error('invalid');
+    const p256dhBytes = Buffer.from(p256dh, 'base64url');
+    const authBytes = Buffer.from(auth, 'base64url');
+    if (endpoint.length > 2048 || url.protocol !== 'https:' || url.username || url.password || url.port || !allowed || p256dhBytes.length !== 65 || authBytes.length !== 16) throw new Error('invalid');
     await savePushSubscription(customer.id, { endpoint, keys: { p256dh, auth } });
     return NextResponse.json({ ok: true });
   } catch {
@@ -37,7 +39,9 @@ export async function DELETE(request: Request) {
   const customer = await getCustomerSession();
   if (!customer) return NextResponse.json({ error: 'Требуется вход.' }, { status: 401 });
   const parsed = await readBoundedJson(request, 4096);
-  const endpoint = typeof (parsed.data as any)?.endpoint === 'string' ? (parsed.data as any).endpoint : undefined;
+  if (parsed.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
+  const endpoint = typeof (parsed.data as any)?.endpoint === 'string' ? (parsed.data as any).endpoint : '';
+  if (!endpoint || endpoint.length > 2048) return NextResponse.json({ error: 'Не указан endpoint подписки.' }, { status: 400 });
   await removePushSubscription(customer.id, endpoint);
   return NextResponse.json({ ok: true });
 }
