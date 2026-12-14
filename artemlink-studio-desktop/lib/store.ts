@@ -263,6 +263,7 @@ export async function authenticateCustomer(email: string, password: string) {
   return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
 }
 export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers WHERE id=?',[id]); }
+export async function listCustomers() { const db=await getDb(); return many<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers ORDER BY created_at DESC'); }
 export async function createCustomerSession(customerId: string) {
   const db=await getDb(); const token=crypto.randomBytes(32).toString('base64url'); const expiresAt=Date.now()+30*24*60*60*1000;
   db.run('DELETE FROM customer_sessions WHERE expires_at<=?',[Date.now()]); db.run('INSERT INTO customer_sessions (token_hash,customer_id,expires_at) VALUES (?,?,?)',[crypto.createHash('sha256').update(token).digest('hex'),customerId,expiresAt]); persist(db); return {token,expiresAt};
