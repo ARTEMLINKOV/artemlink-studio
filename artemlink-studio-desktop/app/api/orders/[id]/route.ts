@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getOwnerSession, isSameOriginRequest } from '../../../../lib/auth';
-import { getOrderStoredFiles, removeOrder, updateOrder, type OrderStatus } from '../../../../lib/store';
+import { getOrderStoredFiles, removeOrder, updateOrder, setOrderArchived, type OrderStatus } from '../../../../lib/store';
 export const runtime = 'nodejs';
 const statuses: OrderStatus[] = ['Новый', 'В работе', 'Ожидает ответа', 'Завершён', 'Отменён'];
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -13,6 +13,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const { id } = await context.params; const parsedBody = await readBoundedJson(request, 8192);
   if (parsedBody.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });
   const body = parsedBody.data as any;
+  if (typeof body?.archived === 'boolean') {
+    const changed = await setOrderArchived(id, body.archived);
+    if (changed) await recordAuditEvent({ actorType: 'owner', action: body.archived ? 'order.archived' : 'order.restored', entityType: 'order', entityId: id });
+    return changed ? NextResponse.json({ ok: true, archived: body.archived }) : NextResponse.json({ error: 'Заказ не найден.' }, { status: 404 });
+  }
   if (!statuses.includes(body?.status)) return NextResponse.json({ error: 'Неизвестный статус.' }, { status: 400 });
   const order = await updateOrder(id, body.status);
   if (order) await recordAuditEvent({ actorType: 'owner', action: 'order.status.changed', entityType: 'order', entityId: id, details: { status: body.status } });
