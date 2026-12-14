@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
+const { shouldBlockOwnerRequest } = require("./network-guard.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -101,33 +102,11 @@ function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : HOST; }
 function getLanAddresses() { const addresses=[]; for (const entries of Object.values(os.networkInterfaces())) for (const entry of entries || []) if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) addresses.push(entry.address); return [...new Set(addresses)].sort(); }
 const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
 
-function isLoopbackAddress(address) {
-  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
-}
-
-function isOwnerOnlyRequest(rawUrl, method) {
-  let pathname = "/";
-  try { pathname = new URL(rawUrl || "/", "http://localhost").pathname; } catch {}
-  const verb = String(method || "GET").toUpperCase();
-  return pathname.startsWith("/api/admin/") ||
-    pathname === "/api/auth/setup" || pathname === "/api/auth/login" ||
-    pathname === "/api/auth/logout" || pathname === "/api/auth/password" ||
-    pathname === "/api/auth/me" ||
-    (pathname === "/api/orders" && verb === "GET") ||
-    (/^\/api\/orders\/[^/]+$/.test(pathname) && verb === "PATCH") ||
-    (/^\/api\/orders\/[^/]+\/payment$/.test(pathname) && verb === "PATCH") ||
-    (/^\/api\/orders\/[^/]+\/contract$/.test(pathname) && verb === "PUT") ||
-    (/^\/api\/orders\/[^/]+\/versions$/.test(pathname) && verb === "POST") ||
-    pathname === "/api/settings/upload-destination" ||
-    (pathname === "/api/socials" && verb === "PUT") ||
-    (pathname === "/api/support" && verb === "GET");
-}
 
 function startGateway() {
   return new Promise((resolve, reject) => {
     const gateway = http.createServer((request, response) => {
-      const remoteIsLocal = isLoopbackAddress(request.socket.remoteAddress || "");
-      if (serverSettings.lanAccess && !remoteIsLocal && isOwnerOnlyRequest(request.url, request.method)) {
+      if (shouldBlockOwnerRequest(request.socket.remoteAddress || "", request.url, request.method, serverSettings.lanAccess)) {
         response.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
         response.end(JSON.stringify({ error: "Управление доступно только с компьютера, на котором запущен сервер." }));
         return;
