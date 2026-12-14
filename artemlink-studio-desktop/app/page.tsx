@@ -117,6 +117,7 @@ export default function Home() {
   const [ownerPreview, setOwnerPreview] = useState(false);
   const [ownerAuthenticated, setOwnerAuthenticated] = useState(false);
   const [ownerTab, setOwnerTab] = useState<"overview"|"distribution">("overview");
+  const [returnToDistribution, setReturnToDistribution] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   const [ownerPassword, setOwnerPassword] = useState("");
   const [ownerError, setOwnerError] = useState("");
@@ -319,7 +320,7 @@ export default function Home() {
     try {
       const response=await fetch(customerMode==="register"?"/api/customer/register":"/api/customer/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:customerName,email:customerEmail,password:customerPassword})});
       const data=await response.json(); if(!response.ok)throw new Error(data.error||"Не удалось войти.");
-      setCustomerNotifications([]);setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);setCustomerPassword("");await loadCustomerOrders();
+      setCustomerNotifications([]);setCustomer(data.customer);setName(data.customer.name);setEmail(data.customer.email);setCustomerPassword("");await loadCustomerOrders();if(returnToDistribution){setReturnToDistribution(false);setSection("distribution");}
     } catch(e){setCustomerError(e instanceof Error?e.message:"Ошибка входа.");} finally{setCustomerBusy(false);}
   }
   async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setCustomerNotifications([]);setOrderChatId("");setOrderMessages([]);}
@@ -513,7 +514,7 @@ export default function Home() {
   const currency = useMemo(() => country === "Беларусь" ? "BYN" : country === "Россия" ? "RUB" : country === "Украина" ? "UAH" : country === "Казахстан" ? "KZT" : "валюта по согласованию", [country]);
 
   async function createDistributionRequest() {
-    if (!customer) { setNotice("Чтобы отправить релиз, сначала войди или создай аккаунт."); setSection("client"); return; }
+    if (!customer) { setCustomerError("Заявка уже заполнена. Войди или создай аккаунт — после этого вернём тебя к форме отправки."); setReturnToDistribution(true); setSection("client"); return; }
     const d = distributionDraft;
     if (!d.releaseTitle.trim() || !d.artist.trim() || !d.genre.trim() || !d.releaseDate || !d.composer.trim()) {
       setNotice("Заполни название релиза, основного исполнителя, жанр, дату выхода и авторов музыки.");
@@ -704,7 +705,7 @@ export default function Home() {
             <label>Ссылка на профиль артиста или обложку (необязательно)<input type="url" value={distributionDraft.coverUrl} onChange={e=>setDistributionDraft(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
             <label>Дополнительная информация<textarea rows={4} value={distributionDraft.notes} onChange={e=>setDistributionDraft(v=>({...v,notes:e.target.value}))} placeholder="Ссылки на профили артиста, пожелания, особенности релиза…"/></label>
             <p className="muted">После отправки заявки мы запросим мастер-файл и обложку в нужном формате, проверим требования площадок и уточним финальные данные. Не отправляй чужие материалы без разрешения правообладателей.</p>
-            <button className="primary-btn" onClick={createDistributionRequest} disabled={!customer}>Отправить релиз на проверку <ArrowIcon/></button>
+            <button className="primary-btn" onClick={createDistributionRequest}>Отправить релиз на проверку <ArrowIcon/></button>
             {notice && <p className="notice">{notice}</p>}
           </div>
         </div>
