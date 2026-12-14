@@ -168,7 +168,7 @@ export default function Home() {
 
   async function requestCustomerPasswordReset() {
     setCustomerResetNotice("");
-    if (!/^\\S+@\\S+\\.\\S+$/.test(customerEmail.trim())) { setCustomerResetNotice("Укажи корректный e-mail аккаунта."); return; }
+    if (!/^\S+@\S+\.\S+$/.test(customerEmail.trim())) { setCustomerResetNotice("Укажи корректный e-mail аккаунта."); return; }
     try {
       const response = await fetch("/api/customer/password/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail.trim() }) });
       const data = await response.json();
