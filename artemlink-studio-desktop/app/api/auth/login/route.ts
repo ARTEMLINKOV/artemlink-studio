@@ -32,6 +32,6 @@ export async function POST(request: Request) {
   await recordAuditEvent({ actorType: 'owner', action: 'owner.login.success' });
   const session = await createSession();
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(COOKIE_NAME, session.token, sessionCookieOptions(session.expiresAt));
+  response.cookies.set(COOKIE_NAME, session.token, await sessionCookieOptions(session.expiresAt));
   return response;
 }
