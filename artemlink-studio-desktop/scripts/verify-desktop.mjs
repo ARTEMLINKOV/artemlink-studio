@@ -16,6 +16,7 @@ const ownerRouteCases = [
   ["/api/auth/password", "POST"],
   ["/api/admin/audit", "GET"],
   ["/api/admin/online", "GET"],
+  ["/api/admin/customers", "GET"],
   ["/api/admin/password-resets", "GET"],
   ["/api/admin/password-resets", "POST"],
   ["/api/orders", "GET"],
