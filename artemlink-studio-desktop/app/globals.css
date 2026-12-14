@@ -435,3 +435,93 @@ footer{border-color:#2b3543;color:#9eabbd;font-size:10px}
 .step-help p{margin:0;color:#b8c5d7;font-size:12px;line-height:1.7}
 .summary h3{font-size:22px;line-height:1.25;letter-spacing:-.04em}
 .customer-auth-card{border-radius:12px}
+
+
+/* ARTEMLINK STUDIO — visual refinement, neutral graphite + restrained electric blue. */
+:root{
+  color-scheme:dark;
+  --bg:#101319;--panel:#191f29;--panel2:#202837;--line:#303b4c;
+  --white:#f3f5f8;--muted:#aab4c3;--soft:#d5dce6;--accent:#8eafff;
+  --focus:#a8c1ff;
+}
+html{background:var(--bg);scroll-padding-top:96px}
+body{background:var(--bg);color:var(--white);letter-spacing:-.012em}
+::selection{background:#8eafff55;color:#fff}
+.topbar{background:rgba(16,19,25,.94);border-color:#293241;box-shadow:0 8px 28px #0002}
+.brand-mark{border-color:#8395b5;color:#eaf0ff}
+.brand i{color:#9eacc2}
+.topbar nav{color:#c2cad7}
+.eyebrow,.hero-proof{color:#9eacc2}
+.dot{background:#8eafff;box-shadow:0 0 0 4px #8eafff18}
+.hero{overflow:visible;position:relative;isolation:isolate}
+.hero-copy{min-width:0}
+.hero h1{letter-spacing:-.078em;line-height:.96}
+.hero h1 span{color:#9eadd0}
+.lead{color:#c3ccda;line-height:1.78}
+.hero-art{min-width:0;overflow:visible;isolation:isolate;background:radial-gradient(ellipse at 50% 48%,#28364f 0%,#1b2433 39%,#101319 73%);border:1px solid #29364b;border-radius:4px}
+.hero-art:before{content:"";position:absolute;width:76%;aspect-ratio:1;left:12%;top:9%;border-radius:50%;background:radial-gradient(circle,#7da5ff2b 0%,#668de51c 34%,transparent 70%);filter:blur(22px);pointer-events:none;z-index:-1}
+.disc{position:relative;z-index:1;width:min(34vw,360px);max-width:78%;background:repeating-radial-gradient(circle,#3b4659 0 1px,#141a24 2px 5px);border:1px solid #697b9a;box-shadow:0 22px 55px #0009,0 0 34px #83a8ff30,0 0 90px #83a8ff17}
+.disc:before{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid #91b1ff30;box-shadow:0 0 32px #719aff24;pointer-events:none}
+.disc-inner{background:radial-gradient(circle at 35% 30%,#f4f6fb,#b9c8e5 72%,#8ea2c8);color:#182133;box-shadow:0 0 28px #9ab8ff55}
+.art-caption{color:#9eacc2}
+.ticker{border-color:#303b4c;color:#c5cedc}
+.ticker b{color:#7185aa}
+.section h2,.cta h2{letter-spacing:-.065em}
+.section-head>p,.service-card p,.steps p,.sample-card p{color:#b2bdcc}
+.service-tabs button{color:#b7c2d4;border-color:#3b475a}
+.service-tabs button.active{background:#e8edfa;color:#172033;border-color:#e8edfa}
+.service-card,.sample-card,.step-help{background:linear-gradient(145deg,#1b2330,#171d27);border-color:#303c50;border-radius:5px}
+.service-card:hover,.sample-card:hover{border-color:#718dbd;box-shadow:0 14px 34px #0003}
+.service-icon{color:#a9c0f6}
+.service-icon svg,.ui-icon,.ui-arrow,.social-icons svg{display:block}
+.service-icon svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ui-icon,.ui-arrow{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+button .ui-arrow,button .ui-icon{margin-left:7px}
+.social-icons a{color:#aebbd0}
+.social-icons svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.social-icons .fill-dot{fill:currentColor;stroke:none}
+.primary-btn{background:#e8edfa;color:#172033;border-radius:3px;font-size:12px;letter-spacing:0;font-weight:800;padding:16px 20px}
+.primary-btn:hover:not(:disabled){background:#fff;box-shadow:0 8px 26px #7899df25}
+.outline-btn,.country-btn{border-color:#45536a;color:#e1e7f1;border-radius:3px}
+.outline-btn:hover:not(:disabled),.country-btn:hover{background:#202a3b;border-color:#819ac6}
+.text-link{color:#d1d9e7}
+.text-link:hover{color:#a9c2ff}
+.play{color:#dce6fa;border-color:#7385a4}
+.audio-track{background:#39465a}.audio-track i{background:#a8c1ff}
+.wave i{background:#a8bce2}
+.compare{border-color:#303b4c;color:#9eacc2}
+.steps>div{border-color:#46536a}
+.steps b{color:#a8bce2}
+.cta{background:linear-gradient(120deg,#202a3a,#19212d);border-color:#35435a;border-radius:5px}
+.portfolio{background:#141a23}
+.form-main input,.form-main select,.form-main textarea,.customer-auth-card input,.support-widget input,.support-widget textarea,.project-chat textarea,.orders-panel>textarea,.admin-password input,.version-upload input,.portfolio-admin-form input,.portfolio-admin-form textarea,.portfolio-edit-fields input,.portfolio-edit-fields textarea,.social-admin-row input,.server-settings-grid select{background:#121822;border-color:#39465b;color:#f3f5f8;border-radius:3px}
+.summary,.admin-card,.customer-auth-card,.orders-panel,.customer-orders,.admin-login,.modal{background:#1a222e;border-color:#354258;border-radius:5px}
+.summary p,.admin-card p,.muted,.customer-auth-card small{color:#b3bfd0}
+.rule,.order-row,.customer-order,.version-item,.order-files{border-color:#303c50}
+.notice{background:#202a38;border-color:#465777;color:#e0e8f6;border-radius:3px}
+.modal-close{color:#e4eaf5}
+.contract-preview{background:#151d29;border-color:#39465b}
+.country-menu{background:#1c2533;border-color:#3c4a61}
+.country-menu button:hover{background:#2a374b}
+.preview-ribbon{background:#e8edfa;color:#172033}
+.online-indicator.is-online{color:#a9c2ff}
+.status-dot.online{background:#8eafff;box-shadow:0 0 12px #8eafff55}
+input:focus,select:focus,textarea:focus{border-color:#8eafff!important;box-shadow:0 0 0 3px #8eafff18}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #9db8ff;outline-offset:3px}
+.portfolio,.storage-settings{background:#141a23}
+.storage-settings{border-color:#354258}
+.storage-settings>span,.order-files>b{color:#cbd6e8}
+.order-files a,.version-item a{color:#c4d4f7}
+.support-widget{background:#1a222e;border-color:#45536a}
+.support-widget-head{border-color:#303c50}
+.chat-bubble{background:#222d3d;color:#edf2fb}
+.chat-bubble.owner,.chat-bubble.admin{background:#263755}
+@media(max-width:800px){
+  .hero{overflow:visible}
+  .hero-art{margin:14px 0 22px;overflow:visible}
+  .disc{width:min(68vw,260px);max-width:none}
+  .hero-art:before{width:82%;left:9%;top:8%}
+  .section{padding-top:68px;padding-bottom:68px}
+  .service-card,.sample-card{padding:23px}
+}
+@media(prefers-reduced-motion:reduce){.disc{animation:none}}
