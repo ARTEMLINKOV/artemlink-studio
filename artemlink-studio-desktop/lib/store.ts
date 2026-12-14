@@ -26,6 +26,7 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS customer_presence (customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, last_seen INTEGER NOT NULL, current_page TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, created_at TEXT NOT NULL, handled_at TEXT, token_hash TEXT, token_expires_at INTEGER);
       CREATE TABLE IF NOT EXISTS portfolio_samples (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', original_path TEXT, mixed_path TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS social_links (id TEXT PRIMARY KEY, platform TEXT NOT NULL, url TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, order_id TEXT, customer_id TEXT, thread_id TEXT, sender_role TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0);
@@ -274,6 +275,50 @@ export async function customerFromSession(token?: string) {
   return row ? getCustomer(row.customerId) : null;
 }
 export async function deleteCustomerSession(token?: string) { if(!token)return; const db=await getDb(); const hash=crypto.createHash('sha256').update(token).digest('hex'); const row=one<{customerId:string}>(db,'SELECT customer_id AS customerId FROM customer_sessions WHERE token_hash=?',[hash]); db.run('DELETE FROM customer_sessions WHERE token_hash=?',[hash]); if(row)db.run('DELETE FROM customer_presence WHERE customer_id=?',[row.customerId]); persist(db); }
+export async function createPasswordResetRequest(email: string) {
+  const db = await getDb();
+  const customer = one<{ id: string }>(db, 'SELECT id FROM customers WHERE email=? COLLATE NOCASE', [email.trim().toLowerCase()]);
+  if (!customer) return null;
+  const id = crypto.randomUUID();
+  db.run('INSERT INTO password_reset_requests (id,customer_id,created_at) VALUES (?,?,?)', [id, customer.id, new Date().toISOString()]);
+  persist(db);
+  return id;
+}
+export async function listPasswordResetRequests() {
+  const db = await getDb();
+  return many<any>(db, `SELECT r.id,r.customer_id AS customerId,c.name,c.email,r.created_at AS createdAt,r.token_expires_at AS tokenExpiresAt,CASE WHEN r.token_hash IS NOT NULL AND r.token_expires_at>? THEN 1 ELSE 0 END AS linkIssued FROM password_reset_requests r JOIN customers c ON c.id=r.customer_id WHERE r.handled_at IS NULL ORDER BY r.created_at DESC`, [Date.now()]);
+}
+export async function issueCustomerPasswordResetToken(requestId: string) {
+  const db = await getDb();
+  const request = one<{ id: string }>(db, 'SELECT id FROM password_reset_requests WHERE id=? AND handled_at IS NULL', [requestId]);
+  if (!request) return null;
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = Date.now() + 30 * 60 * 1000;
+  db.run('UPDATE password_reset_requests SET token_hash=?,token_expires_at=? WHERE id=?', [tokenHash, expiresAt, requestId]);
+  persist(db);
+  return { token, expiresAt };
+}
+export async function resetCustomerPassword(token: string, password: string) {
+  const db = await getDb();
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const request = one<{ id: string; customerId: string }>(db, 'SELECT id,customer_id AS customerId FROM password_reset_requests WHERE token_hash=? AND token_expires_at>? AND handled_at IS NULL', [tokenHash, Date.now()]);
+  if (!request) return false;
+  const credentials = hashPassword(password);
+  db.run('BEGIN TRANSACTION');
+  try {
+    db.run('UPDATE customers SET salt=?,password_hash=? WHERE id=?', [credentials.salt, credentials.passwordHash, request.customerId]);
+    db.run('DELETE FROM customer_sessions WHERE customer_id=?', [request.customerId]);
+    db.run('DELETE FROM customer_presence WHERE customer_id=?', [request.customerId]);
+    db.run('UPDATE password_reset_requests SET handled_at=?,token_hash=NULL,token_expires_at=NULL WHERE id=?', [new Date().toISOString(), request.id]);
+    db.run('COMMIT');
+    persist(db);
+    return true;
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
 export async function touchCustomerPresence(customerId: string, currentPage: string) {
   const db = await getDb();
   db.run('INSERT INTO customer_presence (customer_id,last_seen,current_page) VALUES (?,?,?) ON CONFLICT(customer_id) DO UPDATE SET last_seen=excluded.last_seen,current_page=excluded.current_page', [customerId, Date.now(), currentPage.slice(0, 80)]);
