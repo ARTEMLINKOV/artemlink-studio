@@ -65,6 +65,7 @@ const child = spawn(node, [server], {
     NODE_ENV: "production",
     PORT: String(port),
     HOSTNAME: "127.0.0.1",
+    ARTEMLINK_LAN_MODE: "1",
     NEXT_TELEMETRY_DISABLED: "1",
     ARTEMLINK_DATA_DIR: dataDir,
     ARTEMLINK_SQL_WASM: wasm
@@ -96,6 +97,15 @@ try {
     await new Promise(resolve => setTimeout(resolve, 400));
   }
   if (!apiResponse?.ok) throw new Error(`Packaged API did not become healthy within 45 seconds.\\n${output}`);
+
+  const lanOwnerProbe = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { host: `192.168.1.50:${port}` } });
+  if (lanOwnerProbe.status !== 403) {
+    throw new Error(`LAN mode did not block remote owner API access (expected 403, received ${lanOwnerProbe.status}).`);
+  }
+  const lanPublicProbe = await fetch(`http://127.0.0.1:${port}/api/portfolio`, { headers: { host: `192.168.1.50:${port}` } });
+  if (!lanPublicProbe.ok) {
+    throw new Error(`LAN mode blocked the public portfolio API (HTTP ${lanPublicProbe.status}).`);
+  }
 
   const body = await apiResponse.json();
   if (typeof body.setupRequired !== "boolean" || typeof body.authenticated !== "boolean") {
@@ -148,7 +158,7 @@ try {
   process.env.ARTEMLINK_TEST_BASE_URL = `http://127.0.0.1:${port}`;
   await import("./verify-api.mjs");
 
-  console.log("Packaged Windows runtime smoke test passed from an isolated copy: all required runtime packages resolved, server started, SQL.js initialized, API returned valid JSON, and the home page rendered, every external JavaScript chunk loaded, and each script carried the active CSP nonce.");
+  console.log("Packaged Windows runtime smoke test passed from an isolated copy: required runtime packages resolved, server started, SQL.js initialized, local API and public page responded, remote owner API access was blocked in LAN mode, and every external JavaScript chunk loaded with the active CSP nonce.");
 } finally {
   if (child.exitCode === null && child.signalCode === null && !spawnError) {
     child.kill();
