@@ -743,7 +743,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 html,body{min-height:100%;max-width:100%;background:var(--page)!important;color:var(--ink)!important}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Arial,sans-serif!important;letter-spacing:-.018em}
-main{overflow:clip;background:var(--page)!important;color:var(--ink)!important}
+main{overflow:visible;background:var(--page)!important;color:var(--ink)!important}body{overflow-x:hidden}
 .topbar{
   position:sticky;top:0;z-index:50;height:52px;min-height:52px;padding:0 max(22px,calc((100vw - 1120px)/2));
   display:flex;gap:26px;background:var(--nav-bg)!important;border:0!important;
