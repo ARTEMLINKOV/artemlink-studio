@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
+const http = require("node:http");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -8,6 +9,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
 
 let serverProcess = null;
+let gatewayServer = null;
 let mainWindow = null;
 let tray = null;
 let stopping = false;
@@ -34,7 +36,7 @@ function persistServerSettings(next) {
   serverSettings = next;
 }
 function serverStatus() {
-  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null), pid: serverProcess?.pid || null, ...serverSettings, lanAddresses: serverSettings.lanAccess ? getLanAddresses() : [] };
+  return { running: Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null && gatewayServer?.listening), pid: serverProcess?.pid || null, ...serverSettings, lanAddresses: serverSettings.lanAccess ? getLanAddresses() : [] };
 }
 
 function serverLogFile() {
@@ -93,10 +95,79 @@ ipcMain.handle("artemlink:save-server-settings", async (event, input) => {
   return { ok: true, message: "Настройки сохранены. Сервер перезапущен." };
 });
 const PORT = 3217;
+const INTERNAL_PORT = 3218;
 const HOST = "127.0.0.1";
 function serverHost() { return serverSettings.lanAccess ? "0.0.0.0" : HOST; }
 function getLanAddresses() { const addresses=[]; for (const entries of Object.values(os.networkInterfaces())) for (const entry of entries || []) if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) addresses.push(entry.address); return [...new Set(addresses)].sort(); }
 const TRUSTED_APP_ORIGIN = `http://${HOST}:${PORT}`;
+
+function isLoopbackAddress(address) {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
+function isOwnerOnlyRequest(rawUrl, method) {
+  let pathname = "/";
+  try { pathname = new URL(rawUrl || "/", "http://localhost").pathname; } catch {}
+  const verb = String(method || "GET").toUpperCase();
+  return pathname.startsWith("/api/admin/") ||
+    pathname === "/api/auth/setup" || pathname === "/api/auth/login" ||
+    pathname === "/api/auth/logout" || pathname === "/api/auth/password" ||
+    pathname === "/api/auth/me" ||
+    (pathname === "/api/orders" && verb === "GET") ||
+    (/^\\/api\\/orders\\/[^/]+$/.test(pathname) && verb === "PATCH") ||
+    (/^\\/api\\/orders\\/[^/]+\\/payment$/.test(pathname) && verb === "PATCH") ||
+    (/^\\/api\\/orders\\/[^/]+\\/contract$/.test(pathname) && verb === "PUT") ||
+    (/^\\/api\\/orders\\/[^/]+\\/versions$/.test(pathname) && verb === "POST") ||
+    pathname === "/api/settings/upload-destination" ||
+    (pathname === "/api/socials" && verb === "PUT") ||
+    (pathname === "/api/support" && verb === "GET");
+}
+
+function startGateway() {
+  return new Promise((resolve, reject) => {
+    const gateway = http.createServer((request, response) => {
+      const remoteIsLocal = isLoopbackAddress(request.socket.remoteAddress || "");
+      if (serverSettings.lanAccess && !remoteIsLocal && isOwnerOnlyRequest(request.url, request.method)) {
+        response.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(JSON.stringify({ error: "Управление доступно только с компьютера, на котором запущен сервер." }));
+        return;
+      }
+
+      const upstream = http.request({
+        hostname: HOST,
+        port: INTERNAL_PORT,
+        path: request.url,
+        method: request.method,
+        headers: request.headers
+      }, upstreamResponse => {
+        response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
+        upstreamResponse.pipe(response);
+      });
+      upstream.on("error", error => {
+        if (!response.headersSent) response.writeHead(502, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(JSON.stringify({ error: "Внутренний сервер временно недоступен.", detail: error.message }));
+      });
+      request.on("aborted", () => upstream.destroy());
+      request.pipe(upstream);
+    });
+
+    gateway.once("error", reject);
+    gateway.listen(PORT, serverHost(), () => {
+      gatewayServer = gateway;
+      resolve();
+    });
+  });
+}
+
+function stopGateway() {
+  if (!gatewayServer) return Promise.resolve();
+  const gateway = gatewayServer;
+  gatewayServer = null;
+  return new Promise(resolve => {
+    gateway.close(() => resolve());
+    gateway.closeAllConnections?.();
+  });
+}
 const SAFE_EXTERNAL_HOSTS = new Set([
   "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
   "youtube.com", "www.youtube.com", "youtu.be", "t.me", "telegram.me",
@@ -180,6 +251,7 @@ function quitApplication() {
   if (isQuitting) return;
   isQuitting = true;
   stopping = true;
+  void stopGateway();
   if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) {
     serverProcess.kill();
     serverProcess = null;
@@ -193,13 +265,14 @@ function quitApplication() {
 
 function stopWebServer() {
   stopping = true;
-  if (!serverProcess || serverProcess.exitCode !== null || serverProcess.signalCode !== null) { serverProcess = null; return Promise.resolve(); }
+  const gatewayStopped = stopGateway();
+  if (!serverProcess || serverProcess.exitCode !== null || serverProcess.signalCode !== null) { serverProcess = null; return gatewayStopped; }
   const child = serverProcess;
-  return new Promise(resolve => {
+  return gatewayStopped.then(() => new Promise(resolve => {
     child.once("exit", () => { if (serverProcess === child) serverProcess = null; updateTrayMenu(); resolve(); });
     child.kill();
     setTimeout(() => { if (serverProcess === child) { try { child.kill("SIGKILL"); } catch {} } }, 5000).unref?.();
-  });
+  }));
 }
 
 function startWebServer() {
@@ -210,8 +283,8 @@ function startWebServer() {
 
   const env = {
     ...process.env,
-    PORT: String(PORT),
-    HOSTNAME: serverHost(),
+    PORT: String(INTERNAL_PORT),
+    HOSTNAME: HOST,
     ARTEMLINK_LAN_MODE: serverSettings.lanAccess ? "1" : "0",
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
@@ -268,6 +341,10 @@ function startWebServer() {
         `Веб-сервер завершил работу (код ${code}).\n\nПоследние сообщения журнала:\n${details}\n\nПолный журнал: ${serverLogFile()}`
       );
     }
+  });
+  void startGateway().catch(error => {
+    writeServerLog(`GATEWAY ERROR: ${error.stack || error.message || error}`);
+    if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) serverProcess.kill();
   });
   updateTrayMenu();
 }
@@ -383,6 +460,7 @@ app.on("before-quit", () => {
   if (!isQuitting) {
     isQuitting = true;
     stopping = true;
+    void stopGateway();
     if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) serverProcess.kill();
     serverProcess = null;
   }
