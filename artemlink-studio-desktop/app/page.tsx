@@ -53,6 +53,19 @@ export default function Home() {
   const [customerError, setCustomerError] = useState("");
   const [customerBusy, setCustomerBusy] = useState(false);
   const [customerOrders, setCustomerOrders] = useState<any[]>([]);
+  const [customerNotifications, setCustomerNotifications] = useState<any[]>([]);
+  const [pushState, setPushState] = useState("checking");
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState("");
+  const [notificationTitle, setNotificationTitle] = useState("");
+  const [notificationBody, setNotificationBody] = useState("");
+  const [notificationTarget, setNotificationTarget] = useState("all");
+  const [notificationUrl, setNotificationUrl] = useState("/");
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState("");
+  const [notificationCustomers, setNotificationCustomers] = useState<Array<{id:string;name:string;email:string}>>([]);
+  const [pushSubscriptionsCount, setPushSubscriptionsCount] = useState(0);
+
   const [portfolioDraft, setPortfolioDraft] = useState({title:"",artist:"ARTEMLINK",genre:"Hip-hop / Rap",description:""});
   const [portfolioOriginal, setPortfolioOriginal] = useState<File|null>(null);
   const [portfolioMixed, setPortfolioMixed] = useState<File|null>(null);
@@ -183,6 +196,74 @@ export default function Home() {
     const data = await response.json();
     if (!response.ok) { setOwnerError(data.error || "Не удалось изменить архив заказа."); return; }
     await loadOrders();
+  }
+
+  async function loadCustomerNotifications() {
+    const response = await fetch("/api/customer/notifications", { cache: "no-store" });
+    if (response.ok) { const data = await response.json(); setCustomerNotifications(data.notifications || []); }
+  }
+  async function markNotificationRead(id: string) {
+    await fetch("/api/customer/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    await loadCustomerNotifications();
+  }
+  function decodePushKey(value: string) {
+    const padded = value + "=".repeat((4 - value.length % 4) % 4);
+    const raw = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, character => character.charCodeAt(0));
+  }
+  async function enablePushNotifications() {
+    setPushBusy(true); setPushMessage("");
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("Этот браузер не поддерживает push-уведомления.");
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
+      if (isIOS && !isStandalone) throw new Error("На iPhone сначала нажми «Поделиться» → «На экран Домой», открой установленное приложение и включи push там.");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error(permission === "denied" ? "Разрешение на уведомления заблокировано в настройках браузера." : "Разрешение на уведомления не выдано.");
+      const keyResponse = await fetch("/api/customer/push", { cache: "no-store" });
+      const keyData = await keyResponse.json();
+      if (!keyResponse.ok || !keyData.publicKey) throw new Error(keyData.error || "Не удалось получить ключ push.");
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodePushKey(keyData.publicKey) as BufferSource });
+      const response = await fetch("/api/customer/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON()) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось сохранить push-подписку.");
+      setPushState("enabled"); setPushMessage("Готово! Уведомления включены на этом устройстве.");
+    } catch (error) { setPushMessage(error instanceof Error ? error.message : "Не удалось включить push-уведомления."); }
+    finally { setPushBusy(false); }
+  }
+  async function disablePushNotifications() {
+    setPushBusy(true); setPushMessage("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await fetch("/api/customer/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+        await subscription.unsubscribe();
+      }
+      setPushState("off"); setPushMessage("Push-уведомления отключены на этом устройстве.");
+    } catch (error) { setPushMessage(error instanceof Error ? error.message : "Не удалось отключить push."); }
+    finally { setPushBusy(false); }
+  }
+  async function loadNotificationSettings() {
+    const response = await fetch("/api/admin/notifications", { cache: "no-store" });
+    if (response.ok) {
+      const data = await response.json();
+      setNotificationCustomers(data.customers || []);
+      setPushSubscriptionsCount(data.pushSubscriptions || 0);
+    }
+  }
+  async function sendNotification() {
+    setNotificationBusy(true); setNotificationStatus("");
+    try {
+      const response = await fetch("/api/admin/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: notificationTitle, body: notificationBody, target: notificationTarget, url: notificationUrl }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось отправить уведомление.");
+      setNotificationStatus(`Отправлено: ${data.recipients} · push доставлен: ${data.pushSent} · уведомлений в кабинете: ${data.inApp}.`);
+      setNotificationTitle(""); setNotificationBody(""); setNotificationUrl("/");
+      await loadNotificationSettings();
+    } catch (error) { setNotificationStatus(error instanceof Error ? error.message : "Ошибка отправки уведомления."); }
+    finally { setNotificationBusy(false); }
   }
 
   async function requestCustomerPasswordReset() {
@@ -340,6 +421,25 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [section, ownerAuthenticated]);
   useEffect(() => { if(section === "client" && customer) loadCustomerOrders(); }, [section,customer]);
+  useEffect(() => {
+    if (!customer || section !== "client") return;
+    void loadCustomerNotifications();
+    const timer = window.setInterval(() => { void loadCustomerNotifications(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [section, customer?.id]);
+  useEffect(() => {
+    if (!customer || section !== "client") return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setPushState("unsupported"); return; }
+    if (Notification.permission === "denied") { setPushState("denied"); return; }
+    navigator.serviceWorker.getRegistration("/").then(async registration => {
+      const subscription = await registration?.pushManager.getSubscription();
+      setPushState(subscription && Notification.permission === "granted" ? "enabled" : "off");
+    }).catch(() => setPushState("off"));
+  }, [section, customer?.id]);
+  useEffect(() => {
+    if (section === "owner" && ownerAuthenticated) void loadNotificationSettings();
+  }, [section, ownerAuthenticated]);
+
   useEffect(() => { if (!viewContract?.versionHash) return; setSignatureDrawn(false); const canvas=signatureCanvasRef.current; if(canvas){const ctx=canvas.getContext("2d");ctx?.clearRect(0,0,canvas.width,canvas.height);} }, [viewContract?.versionHash]);
   useEffect(() => {
     if (!customer) return;
@@ -504,7 +604,20 @@ export default function Home() {
       {section === "client" && <section className="workspace">
         <button className="back" onClick={() => {setSection("home");setNotice("");}}><ArrowIcon direction="left" /> На главную</button>
         <div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">{customer?"ТВОИ ПРОЕКТЫ.":"ВОЙТИ ИЛИ СОЗДАТЬ АККАУНТ."}</h1>
-        {!customer ? <div className="customer-auth-card">{customerResetToken ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>НОВЫЙ ПАРОЛЬ.</h2><label>НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetPassword} onChange={e=>setCustomerResetPassword(e.target.value)} placeholder="Не менее 12 символов"/></label><label>ПОВТОРИ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetConfirm} onChange={e=>setCustomerResetConfirm(e.target.value)} placeholder="Повтори новый пароль"/></label><button className="primary-btn" onClick={completeCustomerPasswordReset}>Сохранить новый пароль <ArrowIcon /></button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : customerForgotMode ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>ЗАБЫЛИ ПАРОЛЬ?</h2><p className="muted">Укажи e-mail аккаунта. Если он зарегистрирован, запрос появится у администратора, который сможет выдать одноразовую ссылку восстановления.</p><label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><button className="primary-btn" onClick={requestCustomerPasswordReset}>Отправить запрос <ArrowIcon /></button><button className="outline-btn" onClick={()=>{setCustomerForgotMode(false);setCustomerResetNotice("");}}>Назад ко входу</button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : <><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?<>Создать аккаунт <ArrowIcon /></>:<>Войти <ArrowIcon /></>}</button>{customerMode==="login"&&<button className="text-link" onClick={()=>{setCustomerForgotMode(true);setCustomerResetNotice("");}}>Забыли пароль?</button>}{customerError&&<p className="notice">{customerError}</p>}<small>Аккаунт нужен, чтобы видеть свои заказы, получать версии миксов и общаться по проекту.</small></>}</div> : <><div className="customer-welcome"><span>{customer.name} · {customer.email}</span><button className="outline-btn" onClick={customerLogout}>Выйти</button></div><p className="muted presence-disclosure">Для поддержки аккаунта администратор видит, когда пользователь активен на сайте. Содержимое личных сообщений и пароли не отображаются в статусе активности.</p><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}><RefreshIcon /> Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Стоимость: {o.price}</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
+        {!customer ? <div className="customer-auth-card">{customerResetToken ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>НОВЫЙ ПАРОЛЬ.</h2><label>НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetPassword} onChange={e=>setCustomerResetPassword(e.target.value)} placeholder="Не менее 12 символов"/></label><label>ПОВТОРИ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetConfirm} onChange={e=>setCustomerResetConfirm(e.target.value)} placeholder="Повтори новый пароль"/></label><button className="primary-btn" onClick={completeCustomerPasswordReset}>Сохранить новый пароль <ArrowIcon /></button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : customerForgotMode ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>ЗАБЫЛИ ПАРОЛЬ?</h2><p className="muted">Укажи e-mail аккаунта. Если он зарегистрирован, запрос появится у администратора, который сможет выдать одноразовую ссылку восстановления.</p><label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><button className="primary-btn" onClick={requestCustomerPasswordReset}>Отправить запрос <ArrowIcon /></button><button className="outline-btn" onClick={()=>{setCustomerForgotMode(false);setCustomerResetNotice("");}}>Назад ко входу</button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : <><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?<>Создать аккаунт <ArrowIcon /></>:<>Войти <ArrowIcon /></>}</button>{customerMode==="login"&&<button className="text-link" onClick={()=>{setCustomerForgotMode(true);setCustomerResetNotice("");}}>Забыли пароль?</button>}{customerError&&<p className="notice">{customerError}</p>}<small>Аккаунт нужен, чтобы видеть свои заказы, получать версии миксов и общаться по проекту.</small></>}</div> : <><div className="customer-welcome"><span>{customer.name} · {customer.email}</span><button className="outline-btn" onClick={customerLogout}>Выйти</button></div>
+          <div className="orders-panel notification-inbox">
+            <div className="orders-title"><h2>УВЕДОМЛЕНИЯ · {customerNotifications.filter(item=>!item.readAt).length} НОВЫХ</h2><button className="outline-btn" onClick={loadCustomerNotifications}><RefreshIcon /> Обновить</button></div>
+            <div className="push-controls">
+              <div><b>УВЕДОМЛЕНИЯ НА УСТРОЙСТВО</b><small>{pushState==="enabled"?"Push включён на этом устройстве":pushState==="unsupported"?"Браузер не поддерживает push":pushState==="denied"?"Разрешение заблокировано":"Получай сообщения, даже когда сайт закрыт."}</small></div>
+              {pushState==="enabled" ? <button className="outline-btn" disabled={pushBusy} onClick={disablePushNotifications}>Отключить push</button> : <button className="outline-btn" disabled={pushBusy || pushState==="unsupported" || pushState==="denied"} onClick={enablePushNotifications}>{pushBusy?"Подключаю…":"Включить push"}</button>}
+            </div>
+            {pushMessage && <p className="notice">{pushMessage}</p>}
+            {customerNotifications.length===0 ? <p className="muted">Пока нет уведомлений. Здесь появятся новости и сообщения от ARTEMLINK STUDIO.</p> : customerNotifications.map(item=><article className={`customer-notification ${item.readAt?"read":"unread"}`} key={item.id}>
+              <div><b>{item.title}</b><p>{item.body}</p><small>{new Date(item.createdAt).toLocaleString("ru-RU")}</small></div>
+              {!item.readAt && <button className="outline-btn" onClick={()=>markNotificationRead(item.id)}>Прочитано</button>}
+            </article>)}
+          </div>
+          <p className="muted presence-disclosure">Для поддержки аккаунта администратор видит, когда пользователь активен на сайте. Содержимое личных сообщений и пароли не отображаются в статусе активности.</p><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}><RefreshIcon /> Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Стоимость: {o.price}</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
         <div className="new-order-title"><div className="eyebrow">{customer?"НОВЫЙ ПРОЕКТ":"СНАЧАЛА ВОЙДИ В АККАУНТ"}</div><h2>НОВЫЙ ЗАКАЗ.</h2></div>
         <div className="form-layout"><div className="form-main">
           <label>ТВОЁ ИМЯ<input value={name} readOnly={Boolean(customer)} onChange={e=>setName(e.target.value)} placeholder="Как к тебе обращаться"/></label>
@@ -532,6 +645,17 @@ export default function Home() {
         </div> : <>
           <div className="admin-heading"><h1 className="workspace-title">ПАНЕЛЬ ВЛАДЕЛЬЦА.</h1><div><button className="outline-btn" onClick={()=>{setOwnerPreview(true);setSection("home");}}>Посмотреть сайт как клиент <ArrowIcon /></button> <button className="outline-btn" onClick={ownerLogout}>Выйти</button></div></div>
           <div className="admin-card storage-settings"><span>ПАПКА ДЛЯ ИСХОДНИКОВ И ВЕРСИЙ</span><p className="storage-path">{uploadDestination || "Пока используется папка данных приложения по умолчанию."}</p><button className="outline-btn" onClick={chooseUploadDestination}>Выбрать папку на компьютере <ArrowIcon /></button><small>Клиенты не видят этот путь и не могут его менять. Настройка действует для новых загрузок.</small>{destinationMessage && <p className="notice">{destinationMessage}</p>}</div>
+          <div className="orders-panel notification-admin">
+            <div className="orders-title"><h2>ЦЕНТР УВЕДОМЛЕНИЙ</h2><button className="outline-btn" onClick={loadNotificationSettings}><RefreshIcon /> Обновить</button></div>
+            <p className="muted">Отправляй сообщения в личные кабинеты и push на устройства, где клиенты разрешили уведомления. Подписанных устройств сейчас: {pushSubscriptionsCount}. Уведомление в кабинете сохраняется независимо от push-доставки.</p>
+            <label className="admin-password">ПОЛУЧАТЕЛИ<select value={notificationTarget} onChange={e=>setNotificationTarget(e.target.value)}><option value="all">Все клиенты ({notificationCustomers.length})</option>{notificationCustomers.map(item=><option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></label>
+            <label className="admin-password">ЗАГОЛОВОК<input value={notificationTitle} maxLength={80} onChange={e=>setNotificationTitle(e.target.value)} placeholder="Например: Готова новая версия трека" /></label>
+            <label className="admin-password">ТЕКСТ СООБЩЕНИЯ<textarea value={notificationBody} maxLength={500} rows={4} onChange={e=>setNotificationBody(e.target.value)} placeholder="Напиши, что важно сообщить клиентам…" /></label>
+            <label className="admin-password">ССЫЛКА ПРИ НАЖАТИИ<input value={notificationUrl} maxLength={300} onChange={e=>setNotificationUrl(e.target.value)} placeholder="/" /></label>
+            <button className="primary-btn" disabled={notificationBusy || !notificationTitle.trim() || !notificationBody.trim() || notificationCustomers.length===0} onClick={sendNotification}>{notificationBusy?"Отправляю…":"Отправить уведомление"} <ArrowIcon /></button>
+            {notificationStatus && <p className="notice">{notificationStatus}</p>}
+            <small className="muted">Push не гарантирует доставку, если устройство офлайн, пользователь запретил уведомления или браузер не поддерживает Web Push. Само сообщение всё равно останется в личном кабинете.</small>
+          </div>
            <div className="admin-card storage-settings">
              <span>БЕЗОПАСНОСТЬ АККАУНТА ВЛАДЕЛЬЦА</span>
              <p className="muted">Смена пароля завершает все остальные активные сессии владельца. Используй уникальный пароль, который не применяешь на других сайтах.</p>
