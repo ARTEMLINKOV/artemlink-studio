@@ -17,6 +17,14 @@ function ArrowIcon({direction="up-right"}:{direction?:"up-right"|"down"|"left"})
   return <svg className="ui-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={paths[direction]} /></svg>;
 }
 
+function ChevronDownIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>; }
+
+function ServiceGlyph({kind}:{kind:"mix"|"master"|"release"}) {
+  if(kind==="mix") return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24h4l3-10 5 20 5-27 5 34 5-23 4 13 3-7h4"/></svg>;
+  if(kind==="master") return <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="3"/><path d="M24 7v7M41 24h-7M24 41v-7M7 24h7"/></svg>;
+  return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 34V8m-9 9 9-9 9 9M10 39h28"/></svg>;
+}
+
 function RefreshIcon() {
   return <svg className="ui-arrow ui-refresh" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.4 15"/></svg>;
 }
@@ -549,7 +557,7 @@ export default function Home() {
           <a href="#services">Услуги</a><a href="#portfolio">Портфолио</a><a href="#process">Как работаем</a>
         </nav>
         <div className="top-actions">
-          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)}>{country}⌄</button>
+          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)}>{country}<ChevronDownIcon /></button>
           {isDesktopApp && <button className="outline-btn" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр сайта" : "Управление"}</button>}
           <button className="outline-btn" onClick={() => setSection("client")}>Личный кабинет</button><button className="outline-btn" onClick={()=>setSupportOpen(true)}>Поддержка</button>
         </div>
@@ -563,45 +571,45 @@ export default function Home() {
       {section === "home" && <>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow"><span className="dot"/> НЕЗАВИСИМАЯ АУДИОПРОДАКШН-ПЛАТФОРМА</div>
-            <h1>ТВОЙ ТРЕК.<br/><span>ГОТОВ К РЕЛИЗУ.</span></h1>
-            <p className="lead">Сведение, мастеринг и дистрибуция в одном рабочем процессе: от чистого баланса и готового мастера до подготовки релиза и подачи на площадки. Условия и состав работ согласуем заранее.</p>
-            <p className="hero-proof">7 ЛЕТ ПРАКТИКИ В ЗАПИСИ И СВЕДЕНИИ · ЛИЧНАЯ РАБОТА НАД КАЖДЫМ ПРОЕКТОМ</p>
-            <div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Оформить заказ <b><ArrowIcon /></b></button><a className="text-link" href="#portfolio">Послушать работы <span><ArrowIcon direction="down" /></span></a></div>
+            <div className="eyebrow"><span className="dot"/> СВЕДЕНИЕ · МАСТЕРИНГ · МУЗЫКАЛЬНАЯ ДИСТРИБУЦИЯ</div>
+            <h1>Твой звук.<br/><span>Твоя музыка.</span></h1>
+            <p className="lead">Помогаю довести трек до финального звучания, а затем — подготовить его к релизу. Сначала разбираемся с задачей и материалом. Стоимость и сроки известны до начала работы.</p>
+            <p className="hero-proof">7 ЛЕТ РАБОТЫ СО ЗВУКОМ · НАД КАЖДЫМ ТРЕКОМ РАБОТАЮ ЛИЧНО</p>
+            <div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Обсудить проект <b><ArrowIcon /></b></button><a className="text-link" href="#portfolio">Слушать примеры <span><ArrowIcon direction="down" /></span></a></div>
             <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
           </div>
           <div className="hero-art">
-            <div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>STUDIO</small></div></div></div>
+            <div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>ARTEMLINK</small></div></div></div>
             <div className="art-caption"><span>INDEPENDENT SOUND</span><span>EST. 2026</span></div>
           </div>
         </section>
 
-        <section className="ticker"><span>СВЕДЕНИЕ</span><b>✳</b><span>МАСТЕРИНГ</span><b>✳</b><span>ДИСТРИБУЦИЯ</span><b>✳</b><span>ТВОЯ МУЗЫКА</span></section>
+        <section className="ticker"><span>СВЕДЕНИЕ</span><b aria-hidden="true">·</b><span>МАСТЕРИНГ</span><b>✳</b><span>ДИСТРИБУЦИЯ</span><b>✳</b><span>ТВОЯ МУЗЫКА</span></section>
 
         <section className="section" id="services">
-          <div className="section-head"><div><div className="eyebrow">ЧТО МЫ ДЕЛАЕМ</div><h2>ЗВУК, КОТОРЫЙ<br/>РАБОТАЕТ НА ТЕБЯ.</h2></div><p>Сначала знакомишься с примерами и выбираешь услугу. До оплаты мы согласуем задачу, цену, сроки и формат результата — без неожиданных доплат.</p></div>
+          <div className="section-head"><div><div className="eyebrow">ЧТО МЫ ДЕЛАЕМ</div><h2>От первой дорожки<br/>до финального мастера.</h2></div><p>Послушай примеры, выбери нужное направление и расскажи о задаче. До начала работы согласуем цену, сроки и результат.</p></div>
           <div className="service-tabs" role="tablist" aria-label="Направления ARTEMLINK STUDIO">
             <button role="tab" aria-selected={serviceTab==="mixing"} className={serviceTab==="mixing"?"active":""} onClick={()=>setServiceTab("mixing")}>СВЕДЕНИЕ И МАСТЕРИНГ</button>
             <button role="tab" aria-selected={serviceTab==="distribution"} className={serviceTab==="distribution"?"active":""} onClick={()=>setServiceTab("distribution")}>ДИСТРИБУЦИЯ</button>
           </div>
           {serviceTab==="mixing" ? <div className="service-grid">
-            <article className="service-card"><span className="number">01 / MIX</span><div className="service-icon">≋</div><h3>Сведение</h3><p>Баланс инструментов, глубина, панорама и обработка вокала. Работаем с исходниками, референсами и твоей музыкальной задачей — без универсальных пресетов.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Обсудить сведение <ArrowIcon /></a></article>
-            <article className="service-card"><span className="number">02 / MASTER</span><div className="service-icon">◉</div><h3>Мастеринг</h3><p>Финальный тональный и динамический баланс, контроль пиков и подготовка согласованных форматов. Учитываем площадки и предполагаемый способ прослушивания.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Заказать мастеринг <ArrowIcon /></a></article>
-            <article className="service-card service-cross-sell"><span className="number">03 / RELEASE</span><div className="service-icon"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 35V9m-10 10L24 9l10 10M10 39h28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></div><h3>От мастера до релиза</h3><p>Когда звучание готово, можно продолжить работу: подготовить метаданные и отправить релиз на дистрибуцию. Не придётся заново объяснять задачу другому исполнителю.</p><a onClick={() => {setService("Комплексный релиз"); setSection("client");}}>Собрать полный релиз <ArrowIcon /></a></article>
+            <article className="service-card"><span className="number">01 / MIX</span><div className="service-icon"><ServiceGlyph kind="mix" /></div><h3>Сведение</h3><p>Собираю инструменты и вокал в цельную картину: баланс, пространство, панорама и динамика. Ориентируюсь на твой референс и характер трека.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Посмотреть условия <ArrowIcon /></a></article>
+            <article className="service-card"><span className="number">02 / MASTER</span><div className="service-icon"><ServiceGlyph kind="master" /></div><h3>Мастеринг</h3><p>Довожу готовый микс до нужного уровня: частотный баланс, динамика, пики и экспорт. Подготавливаю файлы под согласованные площадки.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Посмотреть условия <ArrowIcon /></a></article>
+            <article className="service-card service-cross-sell"><span className="number">03 / RELEASE</span><div className="service-icon"><ServiceGlyph kind="release" /></div><h3>От мастера до релиза</h3><p>Когда звучание готово, можно продолжить работу: подготовить метаданные и отправить релиз на дистрибуцию. Не придётся заново объяснять задачу другому исполнителю.</p><a onClick={() => {setService("Комплексный релиз"); setSection("client");}}>Собрать полный релиз <ArrowIcon /></a></article>
           </div> : <div className="distribution-layout">
-            <div className="distribution-intro"><span className="number">01 / DISTRIBUTION</span><h3>ТВОЯ МУЗЫКА —<br/>НА СВОИХ ПЛОЩАДКАХ.</h3><p>Помощь с подготовкой и подачей релиза: проверим комплектность материалов, метаданные и требования выбранного дистрибьютора. Сопроводим процесс до результата в рамках согласованной услуги.</p><button className="primary-btn" onClick={()=>{setService("Дистрибуция");setSection("client");}}>Обсудить дистрибуцию <ArrowIcon /></button></div>
+            <div className="distribution-intro"><span className="number">01 / DISTRIBUTION</span><h3>Выпусти музыку<br/>на стриминговые площадки.</h3><p>Помогу подготовить релиз: проверить аудио, обложку и метаданные, разобраться с требованиями дистрибьютора и пройти подачу без лишней путаницы.</p><button className="primary-btn" onClick={()=>{setService("Дистрибуция");setSection("client");}}>Узнать о дистрибуции <ArrowIcon /></button></div>
             <div className="distribution-details"><div><b>01 · ПОДГОТОВКА</b><p>Проверка финального аудио, обложки, названия релиза, артистов, авторов и других метаданных.</p></div><div><b>02 · ПРОВЕРКА ПРАВ</b><p>Уточнение прав на композицию, исполнение, семплы и визуальные материалы до подачи.</p></div><div><b>03 · ПОДАЧА РЕЛИЗА</b><p>Подготовка данных и сопровождение отправки через согласованный канал дистрибуции.</p></div><div><b>04 · КОНТРОЛЬ</b><p>Проверка статуса и помощь с исправлениями, если площадка или дистрибьютор вернули материалы.</p></div><p className="distribution-note">Важно: сроки, список площадок, условия выплат и доступность отдельных функций определяются выбранным дистрибьютором. Мы не обещаем гарантированные прослушивания или попадание в редакционные плейлисты.</p><button className="outline-btn" onClick={()=>{setService("Комплексный релиз");setSection("client");}}>Нужны и сведение, и дистрибуция <ArrowIcon /></button></div>
           </div>}
         </section>
 
         <section className="portfolio section" id="portfolio">
-          <div className="section-head"><div><div className="eyebrow">ЗВУЧАНИЕ В ДЕТАЛЯХ</div><h2>ДО / ПОСЛЕ.</h2></div><p>Сравнивай исходник и обработанную версию на одинаковом фрагменте. Оценивай не громкость, а разборчивость, баланс и то, как элементы работают вместе.</p></div>
-          <div className="sample-grid">{samples.map((s, i) => <article className="sample-card" key={s.id}><div className="sample-top"><span>{String(i+1).padStart(2,"0")}</span><span>{s.genre}</span></div><div className="wave">{Array.from({length:46}, (_,n)=><i key={n} style={{height:`${12 + ((n*17+i*13)%55)}%`}}/>)}</div><h3>{s.title}</h3><p>{s.artist}</p>{s.description&&<p>{s.description}</p>}<div className="sample-audio">{s.hasOriginal&&<label>ORIGINAL<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=original`}/></label>}{s.hasMixed&&<label>MIXED<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=mixed`}/></label>}</div></article>)}</div>{samples.length===0&&<p className="muted">Примеры работ скоро появятся. Пока можешь связаться со мной и обсудить свой проект.</p>}
+          <div className="section-head"><div><div className="eyebrow">ЗВУЧАНИЕ В ДЕТАЛЯХ</div><h2>Послушай разницу.</h2></div><p>В примерах можно сравнить исходную запись и готовую обработку. Включи обе версии и оцени, что изменилось в балансе, ясности и цельности звучания.</p></div>
+          <div className="sample-grid">{samples.map((s, i) => <article className="sample-card" key={s.id}><div className="sample-top"><span>{String(i+1).padStart(2,"0")}</span><span>{s.genre}</span></div><div className="wave">{Array.from({length:46}, (_,n)=><i key={n} style={{height:`${12 + ((n*17+i*13)%55)}%`}}/>)}</div><h3>{s.title}</h3><p>{s.artist}</p>{s.description&&<p>{s.description}</p>}<div className="sample-audio">{s.hasOriginal&&<label>ORIGINAL<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=original`}/></label>}{s.hasMixed&&<label>MIXED<audio controls preload="none" src={`/api/portfolio/${s.id}/file?kind=mixed`}/></label>}</div></article>)}</div>{samples.length===0&&<p className="muted">Здесь появятся аудиопримеры. Пока можно написать мне и обсудить задачу без обязательств.</p>}
         </section>
 
-        <section className="process section" id="process"><div className="eyebrow">ПРОСТОЙ ПРОЦЕСС</div><h2>ОТ ФАЙЛОВ ДО<br/>ГОТОВОГО РЕЛИЗА.</h2><div className="steps"><div><b>01</b><h3>Расскажи о треке</h3><p>Выбери услугу, укажи жанр и пожелания. Подготовь дорожки без мастеринга на мастере, если это возможно.</p></div><div><b>02</b><h3>Утверди условия</h3><p>Проверь состав работ, цену, сроки и число правок. Подпиши согласованный договор и оплати заказ.</p></div><div><b>03</b><h3>Обсуждай процесс</h3><p>Получай версии, задавай вопросы в чате проекта и отправляй замечания одним списком.</p></div><div><b>04</b><h3>Забери мастер</h3><p>Прослушай финал, скачай согласованные форматы и сохрани историю заказа в кабинете.</p></div></div></section>
+        <section className="process section" id="process"><div className="eyebrow">ПРОСТОЙ ПРОЦЕСС</div><h2>Понятный процесс.<br/>Без лишних шагов.</h2><div className="steps"><div><b>01</b><h3>Расскажи о треке</h3><p>Расскажи, что за трек и какой результат нужен. Если есть референсы — приложи их.</p></div><div><b>02</b><h3>Утверди условия</h3><p>До старта получи понятные условия: стоимость, сроки и количество правок.</p></div><div><b>03</b><h3>Обсуждай процесс</h3><p>Слушай промежуточные версии и оставляй комментарии в чате проекта.</p></div><div><b>04</b><h3>Забери мастер</h3><p>Забери готовые файлы. Все версии и переписка останутся в личном кабинете.</p></div></div></section>
 
-        <section className="cta"><div><div className="eyebrow">ГОТОВ НАЧАТЬ?</div><h2>ДАВАЙ СДЕЛАЕМ<br/>ТВОЙ ЗВУК.</h2></div><button className="primary-btn" onClick={() => setSection("client")}>Создать заказ <ArrowIcon /></button></section>
+        <section className="cta"><div><div className="eyebrow">ЕСТЬ ИДЕЯ ИЛИ ГОТОВЫЙ ТРЕК?</div><h2>Обсудим, что нужно<br/>твоей музыке.</h2></div><button className="primary-btn" onClick={() => setSection("client")}>Обсудить задачу <ArrowIcon /></button></section>
       </>}
 
       {section === "client" && <section className="workspace">
