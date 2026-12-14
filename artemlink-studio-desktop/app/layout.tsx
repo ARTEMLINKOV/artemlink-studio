@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "ARTEMLINK STUDIO — Сведение и дистрибуция",
   description: "Сведение, мастеринг и музыкальная дистрибуция. Заказы, файлы и договоры в одном месте.",
-  manifest: "/manifest.webmanifest"
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "ARTEMLINK STUDIO", statusBarStyle: "black-translucent" }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
