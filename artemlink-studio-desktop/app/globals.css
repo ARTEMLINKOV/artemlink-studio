@@ -427,3 +427,11 @@ footer{border-color:#2b3543;color:#9eabbd;font-size:10px}
 .online-indicator.is-offline::before{background:#778397;box-shadow:none}
 .country-btn{display:inline-flex;align-items:center;gap:4px}
 @media(max-width:800px){.online-indicator{white-space:nowrap}}
+
+.top-actions .outline-btn{display:inline-flex;align-items:center;gap:7px}
+.top-actions .ui-icon{margin:0;width:15px;height:15px}
+.step-help{padding:15px 17px;background:#1b2636;border:1px solid #35465f;border-radius:9px}
+.step-help b{display:block;color:#c2d1f5;font-size:10px;letter-spacing:.07em;margin-bottom:7px}
+.step-help p{margin:0;color:#b8c5d7;font-size:12px;line-height:1.7}
+.summary h3{font-size:22px;line-height:1.25;letter-spacing:-.04em}
+.customer-auth-card{border-radius:12px}
