@@ -5,6 +5,7 @@ import { readBoundedJson } from '../../../../lib/request-body';
 import { consumeRateLimit } from '../../../../lib/rate-limit';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 export async function GET() {
   const keys = await getOrCreateVapidKeys();
   return NextResponse.json({ publicKey: keys.publicKey }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
