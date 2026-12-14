@@ -64,6 +64,7 @@ export default function Home() {
   const signatureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [signatureDrawn, setSignatureDrawn] = useState(false);
   const [service, setService] = useState("Сведение + мастеринг");
+  const [serviceTab, setServiceTab] = useState<"mixing" | "distribution">("mixing");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [track, setTrack] = useState("");
@@ -415,7 +416,7 @@ export default function Home() {
           <div className="hero-copy">
             <div className="eyebrow"><span className="dot"/> НЕЗАВИСИМАЯ АУДИОПРОДАКШН-ПЛАТФОРМА</div>
             <h1>ТВОЙ ТРЕК.<br/><span>ГОТОВ К РЕЛИЗУ.</span></h1>
-            <p className="lead">Сведение и мастеринг с вниманием к деталям: читаемый вокал, собранный низ и цельный баланс. Ты слышишь результат, согласовываешь правки и получаешь финальные файлы в одном личном кабинете.</p>
+            <p className="lead">Сведение, мастеринг и дистрибуция в одном рабочем процессе: от чистого баланса и готового мастера до подготовки релиза и подачи на площадки. Условия и состав работ согласуем заранее.</p>
             <p className="hero-proof">7 ЛЕТ ПРАКТИКИ В ЗАПИСИ И СВЕДЕНИИ · ЛИЧНАЯ РАБОТА НАД КАЖДЫМ ПРОЕКТОМ</p>
             <div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Оформить заказ <b>↗</b></button><a className="text-link" href="#portfolio">Послушать работы <span>↓</span></a></div>
             <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
@@ -430,11 +431,18 @@ export default function Home() {
 
         <section className="section" id="services">
           <div className="section-head"><div><div className="eyebrow">ЧТО МЫ ДЕЛАЕМ</div><h2>ЗВУК, КОТОРЫЙ<br/>РАБОТАЕТ НА ТЕБЯ.</h2></div><p>Сначала знакомишься с примерами и выбираешь услугу. До оплаты мы согласуем задачу, цену, сроки и формат результата — без неожиданных доплат.</p></div>
-          <div className="service-grid">
-            <article className="service-card"><span className="number">01</span><div className="service-icon">≋</div><h3>Сведение</h3><p>Баланс инструментов, глубина, панорама и обработка вокала. Работаем с твоими исходниками и музыкальной задачей, а не с универсальным пресетом.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Заказать услугу ↗</a></article>
-            <article className="service-card"><span className="number">02</span><div className="service-icon">◉</div><h3>Мастеринг</h3><p>Финальный тональный и динамический баланс, контроль пиков и подготовка файлов под согласованные требования релиза.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Заказать услугу ↗</a></article>
-            <article className="service-card"><span className="number">03</span><div className="service-icon">⇧</div><h3>Дистрибуция</h3><p>Подготовка аудио и метаданных, проверка материалов и сопровождение подачи релиза. Доступность площадок и сроки публикации зависят от дистрибьютора.</p><a onClick={() => {setService("Дистрибуция"); setSection("client");}}>Заказать услугу ↗</a></article>
+          <div className="service-tabs" role="tablist" aria-label="Направления ARTEMLINK STUDIO">
+            <button role="tab" aria-selected={serviceTab==="mixing"} className={serviceTab==="mixing"?"active":""} onClick={()=>setServiceTab("mixing")}>СВЕДЕНИЕ И МАСТЕРИНГ</button>
+            <button role="tab" aria-selected={serviceTab==="distribution"} className={serviceTab==="distribution"?"active":""} onClick={()=>setServiceTab("distribution")}>ДИСТРИБУЦИЯ</button>
           </div>
+          {serviceTab==="mixing" ? <div className="service-grid">
+            <article className="service-card"><span className="number">01 / MIX</span><div className="service-icon">≋</div><h3>Сведение</h3><p>Баланс инструментов, глубина, панорама и обработка вокала. Работаем с исходниками, референсами и твоей музыкальной задачей — без универсальных пресетов.</p><a onClick={() => {setService("Сведение"); setSection("client");}}>Обсудить сведение ↗</a></article>
+            <article className="service-card"><span className="number">02 / MASTER</span><div className="service-icon">◉</div><h3>Мастеринг</h3><p>Финальный тональный и динамический баланс, контроль пиков и подготовка согласованных форматов. Учитываем площадки и предполагаемый способ прослушивания.</p><a onClick={() => {setService("Мастеринг"); setSection("client");}}>Заказать мастеринг ↗</a></article>
+            <article className="service-card service-cross-sell"><span className="number">03 / RELEASE</span><div className="service-icon">⇧</div><h3>От мастера до релиза</h3><p>Когда звучание готово, можно продолжить работу: подготовить метаданные и отправить релиз на дистрибуцию. Не придётся заново объяснять задачу другому исполнителю.</p><a onClick={() => {setService("Комплексный релиз"); setSection("client");}}>Собрать полный релиз ↗</a></article>
+          </div> : <div className="distribution-layout">
+            <div className="distribution-intro"><span className="number">01 / DISTRIBUTION</span><h3>ТВОЯ МУЗЫКА —<br/>НА СВОИХ ПЛОЩАДКАХ.</h3><p>Помощь с подготовкой и подачей релиза: проверим комплектность материалов, метаданные и требования выбранного дистрибьютора. Сопроводим процесс до результата в рамках согласованной услуги.</p><button className="primary-btn" onClick={()=>{setService("Дистрибуция");setSection("client");}}>Обсудить дистрибуцию ↗</button></div>
+            <div className="distribution-details"><div><b>01 · ПОДГОТОВКА</b><p>Проверка финального аудио, обложки, названия релиза, артистов, авторов и других метаданных.</p></div><div><b>02 · ПРОВЕРКА ПРАВ</b><p>Уточнение прав на композицию, исполнение, семплы и визуальные материалы до подачи.</p></div><div><b>03 · ПОДАЧА РЕЛИЗА</b><p>Подготовка данных и сопровождение отправки через согласованный канал дистрибуции.</p></div><div><b>04 · КОНТРОЛЬ</b><p>Проверка статуса и помощь с исправлениями, если площадка или дистрибьютор вернули материалы.</p></div><p className="distribution-note">Важно: сроки, список площадок, условия выплат и доступность отдельных функций определяются выбранным дистрибьютором. Мы не обещаем гарантированные прослушивания или попадание в редакционные плейлисты.</p><button className="outline-btn" onClick={()=>{setService("Комплексный релиз");setSection("client");}}>Нужны и сведение, и дистрибуция ↗</button></div>
+          </div>}
         </section>
 
         <section className="portfolio section" id="portfolio">
