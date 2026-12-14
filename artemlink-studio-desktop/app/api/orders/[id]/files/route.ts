@@ -15,7 +15,7 @@ const MAX_FILE = 200 * 1024 * 1024;
 const MAX_TOTAL = 200 * 1024 * 1024;
 const MAX_BODY = MAX_TOTAL + 5 * 1024 * 1024;
 const MAX_FILES = 10;
-const allowed = new Set(['.wav', '.mp3', '.flac', '.aiff', '.aif', '.zip', '.rar', '.7z']);
+const allowed = new Set(['.wav', '.mp3', '.flac', '.aiff', '.aif', '.zip', '.rar', '.7z', '.jpg', '.jpeg', '.png', '.webp']);
 
 function safeName(name: string) {
   return path.basename(name).replace(/[\\/\0-\x1f]/g, '_').slice(0, 180) || 'audio-file';
@@ -23,6 +23,9 @@ function safeName(name: string) {
 
 function detect(buffer: Buffer): string | null {
   if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WAVE') return 'audio/wav';
+  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))) return 'image/png';
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
   if (buffer.length >= 4 && buffer.toString('ascii', 0, 4) === 'fLaC') return 'audio/flac';
   if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'FORM' && ['AIFF', 'AIFC'].includes(buffer.toString('ascii', 8, 12))) return 'audio/aiff';
   if ((buffer.length >= 3 && buffer.toString('ascii', 0, 3) === 'ID3') || (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
@@ -41,7 +44,11 @@ const expected: Record<string, string> = {
   '.aif': 'audio/aiff',
   '.zip': 'application/zip',
   '.rar': 'application/vnd.rar',
-  '.7z': 'application/x-7z-compressed'
+  '.7z': 'application/x-7z-compressed',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp'
 };
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
