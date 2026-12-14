@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   try {
     const url = new URL(endpoint);
     const host = url.hostname.toLowerCase();
-    const allowed = ['.fcm.googleapis.com','.push.apple.com','.push.services.mozilla.com','.notify.windows.com'].some(suffix => host.endsWith(suffix));
+    const allowed = host === 'fcm.googleapis.com' || ['.fcm.googleapis.com','.push.apple.com','.push.services.mozilla.com','.notify.windows.com'].some(suffix => host.endsWith(suffix));
     if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed || p256dh.length > 256 || auth.length > 128 || !p256dh || !auth) throw new Error('invalid');
     await savePushSubscription(customer.id, { endpoint, keys: { p256dh, auth } });
     return NextResponse.json({ ok: true });
