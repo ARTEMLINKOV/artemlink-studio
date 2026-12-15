@@ -536,12 +536,12 @@ export async function setStreamOwnerRating(id:string,score:number,comment='') {
   db.run('UPDATE stream_submissions SET owner_score=?,owner_comment=?,owner_rated_at=? WHERE id=?',[score,String(comment).slice(0,300),new Date().toISOString(),id]);
   const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;
 }
-export async function getPublicStreamQueue() {
-  const db=await getDb();return many<any>(db,`SELECT s.id,s.title AS track,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,u.id AS audioFileId,
+export async function getPublicStreamQueue(customerId?:string) {
+  const db=await getDb();return many<any>(db,`SELECT s.id,s.title AS track,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,u.id AS audioFileId,my.score AS myScore,
     (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityScore,
     (SELECT COUNT(*) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityRatings
-    FROM stream_submissions s LEFT JOIN stream_uploads u ON u.submission_id=s.id
-    WHERE s.status IN ('В очереди','В эфире','Прослушан') ORDER BY CASE s.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 ELSE 2 END,s.priority DESC,s.created_at ASC LIMIT 100`);
+    FROM stream_submissions s LEFT JOIN stream_uploads u ON u.submission_id=s.id LEFT JOIN stream_track_ratings my ON my.submission_id=s.id AND my.rater_id=?
+    WHERE s.status IN ('В очереди','В эфире','Прослушан') ORDER BY CASE s.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 ELSE 2 END,s.priority DESC,s.created_at ASC LIMIT 100`,[customerId||'']);
 }
 export async function rateStreamTrack(submissionId:string,raterId:string,score:number) {
   if(!Number.isInteger(score)||score<1||score>5)return {ok:false,reason:'invalid'};const db=await getDb();
