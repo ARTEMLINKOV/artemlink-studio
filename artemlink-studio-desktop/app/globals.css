@@ -1111,3 +1111,8 @@ footer{gap:22px}
 
 /* Keep the vinyl tactile and graphic, without artificial bloom. */
 .hero-art:before,.disc:before{display:none!important;content:none!important}
+
+
+.theme-footer{width:30px;height:30px;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:var(--muted-ink)}
+.theme-footer svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.theme-footer:hover{color:var(--accent-blue)}
