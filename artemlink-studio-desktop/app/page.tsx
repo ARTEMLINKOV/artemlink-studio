@@ -52,7 +52,7 @@ function StreamBrief({brief}:{brief:string}) {
   return <div className="stream-brief"><div className="stream-brief-grid">{rows.map(([label,value])=><div key={label}><span>{label}</span><b>{value}</b></div>)}</div>{field("comment") && <div className="stream-brief-comment"><span>ВОПРОС К ЗВУКОРЕЖИССЁРУ</span><p>{field("comment")}</p></div>}<div className="stream-brief-consent">Подтверждение прав и согласие на публичное воспроизведение получено</div></div>;
 }
 
-export default function Home({initialSection='home'}:{initialSection?:'home'|'stream'}) {
+export function HomeContent({initialSection='home'}:{initialSection?:'home'|'stream'}) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [country, setCountry] = useState<Country>("Беларусь");
   const [countryOpen, setCountryOpen] = useState(false);
@@ -942,3 +942,5 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
     </main>
   );
 }
+
+export default function Home(){return <HomeContent initialSection="home"/>;}
