@@ -382,11 +382,17 @@ export async function getOrderById(orderId:string) { const db=await getDb(); ret
 export async function setOrderPayment(orderId:string, paymentStatus:'Оплачен'|'Ожидает оплаты'|'Возврат', price?:string, dueDate?:string) { const db=await getDb(); db.run('UPDATE orders SET payment_status=?,price=COALESCE(?,price),due_date=COALESCE(?,due_date) WHERE id=?',[paymentStatus,price ?? null,dueDate ?? null,orderId]); persist(db); return getOrderById(orderId); }
 export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) {
   const db=await getDb();
-  const order=one<any>(db,'SELECT gift_applied AS giftApplied FROM orders WHERE id=?',[orderId]);
+  const order=one<any>(db,'SELECT gift_applied AS giftApplied,user_id AS userId,points_used AS pointsUsed FROM orders WHERE id=?',[orderId]);
+  const previous=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]);
   const finalInput=order?.giftApplied ? {...input,price:'0',scope:'Первая дистрибуция предоставлена бесплатно при регистрации.\\n'+input.scope} : input;
   const payload=JSON.stringify(finalInput); const hash=crypto.createHash('sha256').update(payload).digest('hex');
-  db.run(`INSERT INTO order_contracts (order_id,price,currency,due_date,scope,revisions,version_hash,accepted_at,accepted_by,signature_data,signature_hash) VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL,NULL) ON CONFLICT(order_id) DO UPDATE SET price=excluded.price,currency=excluded.currency,due_date=excluded.due_date,scope=excluded.scope,revisions=excluded.revisions,version_hash=excluded.version_hash,accepted_at=NULL,accepted_by=NULL,signature_data=NULL,signature_hash=NULL`,[orderId,finalInput.price,finalInput.currency,finalInput.dueDate,finalInput.scope,finalInput.revisions,hash]);
-  db.run('UPDATE orders SET price=?,due_date=? WHERE id=?',[finalInput.price+' '+finalInput.currency,finalInput.dueDate,orderId]); persist(db); return { ...finalInput, versionHash:hash, acceptedAt:null, signatureData:null };
+  db.run('BEGIN TRANSACTION');
+  try {
+    if(order?.pointsUsed>0 && order.userId && previous?.versionHash) db.run('INSERT OR IGNORE INTO points_ledger (id,customer_id,delta,reason,reference_id,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),order.userId,order.pointsUsed,'contract-revision-refund',previous.versionHash,new Date().toISOString()]);
+    db.run(`INSERT INTO order_contracts (order_id,price,currency,due_date,scope,revisions,version_hash,accepted_at,accepted_by,signature_data,signature_hash) VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL,NULL) ON CONFLICT(order_id) DO UPDATE SET price=excluded.price,currency=excluded.currency,due_date=excluded.due_date,scope=excluded.scope,revisions=excluded.revisions,version_hash=excluded.version_hash,accepted_at=NULL,accepted_by=NULL,signature_data=NULL,signature_hash=NULL`,[orderId,finalInput.price,finalInput.currency,finalInput.dueDate,finalInput.scope,finalInput.revisions,hash]);
+    db.run('UPDATE orders SET price=?,due_date=?,points_used=0 WHERE id=?',[finalInput.price+' '+finalInput.currency,finalInput.dueDate,orderId]);
+    db.run('COMMIT'); persist(db); return { ...finalInput, versionHash:hash, acceptedAt:null, signatureData:null };
+  } catch(error) { try { db.run('ROLLBACK'); } catch {} throw error; }
 }
 export async function getContract(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT price,currency,due_date AS dueDate,scope,revisions,version_hash AS versionHash,accepted_at AS acceptedAt,accepted_by AS acceptedBy,signature_data AS signatureData,signature_hash AS signatureHash FROM order_contracts WHERE order_id=?',[orderId]); }
 export async function acceptContract(orderId:string, customerId:string, versionHash:string, signatureData:string, pointsToUse=0) {
