@@ -502,7 +502,7 @@ export async function createStreamSubmission(input:{customerId:string;title:stri
   const db=await getDb(); const id=crypto.randomUUID(); const token=crypto.randomBytes(32).toString('base64url');
   const tokenHash=crypto.createHash('sha256').update(token).digest('hex'); const createdAt=new Date().toISOString();
   db.run('INSERT INTO stream_submissions (id,customer_id,title,artist,genre,profile_url,comment,status,created_at,upload_token,priority) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-    [id,input.customerId,input.title,input.artist,input.genre,input.profileUrl,input.comment,'В очереди',createdAt,tokenHash,input.priority?1:0]);
+    [id,input.customerId,input.title,input.artist,input.genre,input.profileUrl,input.comment,'Загружается',createdAt,tokenHash,input.priority?1:0]);
   persist(db); return {id,uploadToken:token,createdAt,status:'В очереди'};
 }
 export async function streamUploadTokenIsValid(id:string,token:string) {
@@ -532,6 +532,7 @@ export async function listStreamSubmissions() {
     FROM stream_submissions s JOIN customers c ON c.id=s.customer_id LEFT JOIN stream_uploads u ON u.submission_id=s.id
     ORDER BY CASE s.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 WHEN 'Прослушан' THEN 2 ELSE 3 END,s.priority DESC,s.created_at ASC`);
 }
+export async function completeStreamSubmissionUpload(id:string){const db=await getDb();db.run("UPDATE stream_submissions SET status='В очереди' WHERE id=? AND status='Загружается' AND EXISTS(SELECT 1 FROM stream_uploads WHERE submission_id=?)",[id,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;}
 export async function updateStreamSubmissionStatus(id:string,status:'В очереди'|'В эфире'|'Прослушан'|'Отклонён') {
   const db=await getDb();db.run('UPDATE stream_submissions SET status=? WHERE id=?',[status,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;
 }
