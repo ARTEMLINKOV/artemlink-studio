@@ -1098,3 +1098,12 @@ footer{gap:22px}
   .support-widget{right:12px;bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){.disc{animation:none!important}}
+
+
+/* Replace decorative arrows with service-specific visual cues. */
+.service-card>a{gap:9px}
+.service-card>a:before{display:none!important;content:none!important}
+.service-card>a .button-glyph{width:20px;height:20px;flex:0 0 20px}
+.service-card>a .button-glyph svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.55}
+.cta-actions .button-glyph{width:21px;height:21px;flex-basis:21px}
+.cta-actions .button-glyph svg{width:21px;height:21px}
