@@ -58,9 +58,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: 'Некорректный номер заказа.' }, { status: 400 });
 
   const customer = await getCustomerSession();
-  if (!customer || !(await getOrderForCustomer(orderId, customer.id))) {
+  const ownedOrder = customer ? await getOrderForCustomer(orderId, customer.id) : null;
+  if (!customer || !ownedOrder) {
     return NextResponse.json({ error: 'Войди в аккаунт владельца заказа.' }, { status: 401 });
   }
+  const isStreamSubmission = ownedOrder.service === 'Стрим-прослушка';
 
   const rate = consumeRateLimit(request, 'customer-audio-upload', 3, 60 * 60 * 1000);
   if (rate.limited) {
@@ -83,6 +85,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const files = form.getAll('files').filter((item): item is File => item instanceof File && item.size > 0);
 
     if (!files.length) return NextResponse.json({ error: 'Выбери хотя бы один файл.' }, { status: 400 });
+    if (isStreamSubmission && (files.length !== 1 || files[0].size > 100 * 1024 * 1024 || !/\\.(wav|mp3|flac|aiff?)$/i.test(files[0].name))) {
+      return NextResponse.json({ error: 'Для стрим-прослушки можно загрузить один аудиофайл WAV, MP3, FLAC или AIFF размером до 100 МБ.' }, { status: 415 });
+    }
     const total = files.reduce((sum, file) => sum + file.size, 0);
     if (files.length > MAX_FILES || files.some(file => file.size > MAX_FILE) || total > MAX_TOTAL) {
       return NextResponse.json({ error: 'Лимит одной загрузки: до 10 файлов и до 200 МБ суммарно.' }, { status: 413 });
