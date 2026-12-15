@@ -497,6 +497,7 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
     return () => window.clearInterval(timer);
   }, [section, ownerAuthenticated]);
   useEffect(() => { if(section === 'client' && customer) { loadCustomerOrders(); loadCustomerStreamSubmissions(); loadCustomerRewards(); } }, [section,customer]);
+  useEffect(() => { if(section === 'home') void loadStreamLeaderboard(); },[section,streamLeaderboardMode]);
   useEffect(() => { if(section !== 'stream') return;void loadStreamQueue();void loadStreamChat();void loadStreamLeaderboard();const t=window.setInterval(()=>{void loadStreamQueue();void loadStreamChat();},1800);return()=>window.clearInterval(t); }, [section,customer?.id,streamLeaderboardMode]);
   useEffect(() => {
     if (!customer || section !== "client") return;
