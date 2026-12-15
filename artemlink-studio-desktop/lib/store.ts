@@ -197,7 +197,7 @@ export async function updateOrder(id: string, status: OrderStatus) {
   db.run('UPDATE orders SET status=? WHERE id=?', [status, id]);
   if(status==='Отменён' && before?.userId && before.giftApplied) {
     db.run("UPDATE customer_benefits SET status='available',reservation_order_id=NULL WHERE customer_id=? AND benefit_type='first_distribution' AND reservation_order_id=? AND status='reserved'",[before.userId,id]);
-    db.run('UPDATE orders SET gift_applied=0 WHERE id=?',[id]);
+    if(db.getRowsModified()>0) db.run('UPDATE orders SET gift_applied=0 WHERE id=?',[id]);
   }
   const row = one<Omit<Order, 'uploadToken'>>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt FROM orders WHERE id=?', [id]);
   if (row) persist(db);
@@ -212,9 +212,11 @@ export async function setOrderArchived(id: string, archived: boolean) {
 }
 export async function removeOrder(id: string) {
   const db = await getDb();
-  if (!one<{ id: string }>(db, 'SELECT id FROM orders WHERE id=?', [id])) return false;
+  const existing=one<any>(db, 'SELECT id,user_id AS userId FROM orders WHERE id=?', [id]);
+  if (!existing) return false;
   db.run('BEGIN TRANSACTION');
   try {
+    if(existing.userId) db.run("UPDATE customer_benefits SET status='available',reservation_order_id=NULL WHERE customer_id=? AND benefit_type='first_distribution' AND reservation_order_id=? AND status='reserved'",[existing.userId,id]);
     // messages do not have a foreign-key cascade because support messages use the same table.
     db.run('DELETE FROM messages WHERE order_id=?', [id]);
     db.run('DELETE FROM orders WHERE id=?', [id]);
