@@ -25,6 +25,11 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS customer_benefits (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, benefit_type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'available', reservation_order_id TEXT, created_at TEXT NOT NULL, used_at TEXT, UNIQUE(customer_id,benefit_type));
+      CREATE TABLE IF NOT EXISTS achievement_claims (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, achievement_id TEXT NOT NULL, points INTEGER NOT NULL, created_at TEXT NOT NULL, UNIQUE(customer_id,achievement_id));
+      CREATE TABLE IF NOT EXISTS points_ledger (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, delta INTEGER NOT NULL, reason TEXT NOT NULL, reference_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(customer_id,reason,reference_id));
+      CREATE TABLE IF NOT EXISTS owner_track_ratings (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 10), comment TEXT NOT NULL DEFAULT '', rated_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS community_ratings (rater_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, target_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5), created_at TEXT NOT NULL, PRIMARY KEY(rater_id,target_id), CHECK(rater_id <> target_id));
       CREATE TABLE IF NOT EXISTS customer_presence (customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, last_seen INTEGER NOT NULL, current_page TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, created_at TEXT NOT NULL, handled_at TEXT, token_hash TEXT, token_expires_at INTEGER);
       CREATE TABLE IF NOT EXISTS portfolio_samples (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', original_path TEXT, mixed_path TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
@@ -57,6 +62,8 @@ async function getDb(): Promise<Database> {
     if (!contractColumns.some(c => c.name === 'signature_data')) db.run('ALTER TABLE order_contracts ADD COLUMN signature_data TEXT');
     if (!contractColumns.some(c => c.name === 'signature_hash')) db.run('ALTER TABLE order_contracts ADD COLUMN signature_hash TEXT');
     const orderColumns = many<{ name: string }>(db, 'PRAGMA table_info(orders)');
+    if (!orderColumns.some(c => c.name === 'gift_applied')) db.run('ALTER TABLE orders ADD COLUMN gift_applied INTEGER NOT NULL DEFAULT 0');
+    if (!orderColumns.some(c => c.name === 'points_used')) db.run('ALTER TABLE orders ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0');
     if (!orderColumns.some(c => c.name === 'user_id')) db.run('ALTER TABLE orders ADD COLUMN user_id TEXT');
     if (!orderColumns.some(c => c.name === 'payment_status')) db.run("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'Ожидает оплаты'");
     if (!orderColumns.some(c => c.name === 'price')) db.run("ALTER TABLE orders ADD COLUMN price TEXT NOT NULL DEFAULT ''");
@@ -257,9 +264,13 @@ export async function getProjectVersion(id: string) {
 
 export type Customer = { id: string; name: string; email: string; createdAt: string };
 export async function createCustomer(name: string, email: string, password: string) {
-  const db = await getDb(); const id = crypto.randomUUID(); const hashed = hashPassword(password);
-  try { db.run('INSERT INTO customers (id,name,email,salt,password_hash,created_at) VALUES (?,?,?,?,?,?)', [id,name,email,hashed.salt,hashed.passwordHash,new Date().toISOString()]); persist(db); return { id,name,email }; }
-  catch { return null; }
+  const db = await getDb(); const id = crypto.randomUUID(); const hashed = hashPassword(password); const now = new Date().toISOString();
+  db.run('BEGIN TRANSACTION');
+  try {
+    db.run('INSERT INTO customers (id,name,email,salt,password_hash,created_at) VALUES (?,?,?,?,?,?)', [id,name,email,hashed.salt,hashed.passwordHash,now]);
+    db.run('INSERT INTO customer_benefits (id,customer_id,benefit_type,status,created_at) VALUES (?,?,?,?,?)', [crypto.randomUUID(),id,'first_distribution','available',now]);
+    db.run('COMMIT'); persist(db); return { id,name,email };
+  } catch { try { db.run('ROLLBACK'); } catch {} return null; }
 }
 export async function authenticateCustomer(email: string, password: string) {
   const db = await getDb(); const user = one<{id:string;name:string;email:string;salt:string;passwordHash:string;createdAt:string}>(db,'SELECT id,name,email,salt,password_hash AS passwordHash,created_at AS createdAt FROM customers WHERE email=? COLLATE NOCASE',[email]);
@@ -347,16 +358,115 @@ export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdA
   const token = crypto.randomBytes(32).toString('base64url');
   const order: Order = { ...input, id: crypto.randomUUID(), uploadToken: token, status: 'Новый', createdAt: new Date().toISOString(), paymentStatus: 'Ожидает оплаты' };
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token,user_id,payment_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,tokenHash,input.userId,'Ожидает оплаты']);
-  persist(db);
-  return order;
+  db.run('BEGIN TRANSACTION');
+  try {
+    let giftApplied = 0;
+    if (input.service === 'Дистрибуция') {
+      db.run("UPDATE customer_benefits SET status='reserved',reservation_order_id=? WHERE customer_id=? AND benefit_type='first_distribution' AND status='available'", [order.id,input.userId]);
+      giftApplied = db.getRowsModified() === 1 ? 1 : 0;
+    }
+    db.run('INSERT INTO orders (id,name,email,country,service,track,brief,status,created_at,upload_token,user_id,payment_status,gift_applied,points_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)', [order.id,order.name,order.email,order.country,order.service,order.track,order.brief,order.status,order.createdAt,tokenHash,input.userId,'Ожидает оплаты',giftApplied]);
+    db.run('COMMIT'); persist(db);
+    return { ...order, giftApplied: Boolean(giftApplied) };
+  } catch (error) { try { db.run('ROLLBACK'); } catch {} throw error; }
 }
 export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
 export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=?',[orderId]); }
 export async function setOrderPayment(orderId:string, paymentStatus:'Оплачен'|'Ожидает оплаты'|'Возврат', price?:string, dueDate?:string) { const db=await getDb(); db.run('UPDATE orders SET payment_status=?,price=COALESCE(?,price),due_date=COALESCE(?,due_date) WHERE id=?',[paymentStatus,price ?? null,dueDate ?? null,orderId]); persist(db); return getOrderById(orderId); }
-export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) { const db=await getDb(); const payload=JSON.stringify(input); const hash=crypto.createHash('sha256').update(payload).digest('hex'); db.run(`INSERT INTO order_contracts (order_id,price,currency,due_date,scope,revisions,version_hash,accepted_at,accepted_by,signature_data,signature_hash) VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL,NULL) ON CONFLICT(order_id) DO UPDATE SET price=excluded.price,currency=excluded.currency,due_date=excluded.due_date,scope=excluded.scope,revisions=excluded.revisions,version_hash=excluded.version_hash,accepted_at=NULL,accepted_by=NULL,signature_data=NULL,signature_hash=NULL`,[orderId,input.price,input.currency,input.dueDate,input.scope,input.revisions,hash]); db.run('UPDATE orders SET price=?,due_date=? WHERE id=?',[input.price+' '+input.currency,input.dueDate,orderId]); persist(db); return { ...input, versionHash:hash, acceptedAt:null, signatureData:null }; }
+export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) {
+  const db=await getDb();
+  const order=one<any>(db,'SELECT gift_applied AS giftApplied FROM orders WHERE id=?',[orderId]);
+  const finalInput=order?.giftApplied ? {...input,price:'0',scope:'Первая дистрибуция предоставлена бесплатно при регистрации.\\n'+input.scope} : input;
+  const payload=JSON.stringify(finalInput); const hash=crypto.createHash('sha256').update(payload).digest('hex');
+  db.run(`INSERT INTO order_contracts (order_id,price,currency,due_date,scope,revisions,version_hash,accepted_at,accepted_by,signature_data,signature_hash) VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL,NULL) ON CONFLICT(order_id) DO UPDATE SET price=excluded.price,currency=excluded.currency,due_date=excluded.due_date,scope=excluded.scope,revisions=excluded.revisions,version_hash=excluded.version_hash,accepted_at=NULL,accepted_by=NULL,signature_data=NULL,signature_hash=NULL`,[orderId,finalInput.price,finalInput.currency,finalInput.dueDate,finalInput.scope,finalInput.revisions,hash]);
+  db.run('UPDATE orders SET price=?,due_date=? WHERE id=?',[finalInput.price+' '+finalInput.currency,finalInput.dueDate,orderId]); persist(db); return { ...finalInput, versionHash:hash, acceptedAt:null, signatureData:null };
+}
 export async function getContract(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT price,currency,due_date AS dueDate,scope,revisions,version_hash AS versionHash,accepted_at AS acceptedAt,accepted_by AS acceptedBy,signature_data AS signatureData,signature_hash AS signatureHash FROM order_contracts WHERE order_id=?',[orderId]); }
-export async function acceptContract(orderId:string, customerId:string, versionHash:string, signatureData:string) { const db=await getDb(); const c=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]); if(!c || c.versionHash!==versionHash)return false; const signatureHash=crypto.createHash('sha256').update(signatureData).digest('hex'); db.run('UPDATE order_contracts SET accepted_at=?,accepted_by=?,signature_data=?,signature_hash=? WHERE order_id=? AND version_hash=?',[new Date().toISOString(),customerId,signatureData,signatureHash,orderId,versionHash]); const saved=db.getRowsModified()===1; if(saved)persist(db); return saved; }
+export async function acceptContract(orderId:string, customerId:string, versionHash:string, signatureData:string, pointsToUse=0) {
+  const db=await getDb();
+  const c=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]);
+  const order=one<any>(db,'SELECT gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE id=? AND user_id=?',[orderId,customerId]);
+  if(!c || c.versionHash!==versionHash || !order || !Number.isInteger(pointsToUse) || pointsToUse<0 || pointsToUse>50 || order.pointsUsed>0)return false;
+  const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
+  if(pointsToUse>balance || order.giftApplied && pointsToUse>0)return false;
+  const signatureHash=crypto.createHash('sha256').update(signatureData).digest('hex');
+  db.run('BEGIN TRANSACTION');
+  try {
+    if(pointsToUse>0) db.run('INSERT INTO points_ledger (id,customer_id,delta,reason,reference_id,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),customerId,-pointsToUse,'contract-redemption',orderId,new Date().toISOString()]);
+    db.run('UPDATE orders SET points_used=? WHERE id=? AND user_id=?',[pointsToUse,orderId,customerId]);
+    db.run('UPDATE order_contracts SET accepted_at=?,accepted_by=?,signature_data=?,signature_hash=? WHERE order_id=? AND version_hash=?',[new Date().toISOString(),customerId,signatureData,signatureHash,orderId,versionHash]);
+    if(order.giftApplied) db.run("UPDATE customer_benefits SET status='used',used_at=? WHERE customer_id=? AND benefit_type='first_distribution' AND reservation_order_id=?",[new Date().toISOString(),customerId,orderId]);
+    db.run('COMMIT'); persist(db); return true;
+  } catch { try { db.run('ROLLBACK'); } catch {} return false; }
+}
+
+const STREAM_ACHIEVEMENTS = [
+  { id:'stream_1', count:1, title:'Первый пошёл', description:'Первый трек уже в деле. Начало положено.' },
+  { id:'stream_5', count:5, title:'Уже знакомы', description:'Пять треков — это уже не случайность.' },
+  { id:'stream_10', count:10, title:'Свой человек', description:'Десять заходов. Ты знаешь дорогу.' },
+  { id:'stream_50', count:50, title:'Ты здесь прописался', description:'Пятьдесят треков. Можно выдавать ключи от студии.' },
+  { id:'stream_100', count:100, title:'Легенда', description:'Сотня треков. Это уже музыкальная биография.' },
+  { id:'stream_500', count:500, title:'Машина', description:'Пятьсот. У тебя отдельная полка в очереди.' },
+  { id:'stream_1000', count:1000, title:'Что же дальше...?', description:'Ты прошёл игру. Или только начал?' }
+];
+export async function getCustomerRewards(customerId:string) {
+  const db=await getDb();
+  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service='Стрим-прослушка'",[customerId])?.count||0;
+  const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
+  const claimed=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
+  const benefit=one<any>(db,"SELECT status,reservation_order_id AS reservationOrderId,created_at AS createdAt,used_at AS usedAt FROM customer_benefits WHERE customer_id=? AND benefit_type='first_distribution'",[customerId]);
+  return {balance,submitted,benefit,achievements:STREAM_ACHIEVEMENTS.map(a=>({...a,unlocked:submitted>=a.count,claimed:claimed.some(c=>c.id===a.id),points:a.count}))};
+}
+export async function claimCustomerAchievement(customerId:string, achievementId:string) {
+  const db=await getDb(); const achievement=STREAM_ACHIEVEMENTS.find(a=>a.id===achievementId); if(!achievement)return {ok:false as const,error:'Ачивка не найдена.'};
+  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service='Стрим-прослушка'",[customerId])?.count||0;
+  if(submitted<achievement.count)return {ok:false as const,error:'Ачивка пока не открыта.'};
+  db.run('BEGIN TRANSACTION');
+  try {
+    const now=new Date().toISOString();
+    db.run('INSERT INTO achievement_claims (id,customer_id,achievement_id,points,created_at) VALUES (?,?,?,?,?)',[crypto.randomUUID(),customerId,achievement.id,achievement.count,now]);
+    db.run('INSERT INTO points_ledger (id,customer_id,delta,reason,reference_id,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),customerId,achievement.count,'achievement',achievement.id,now]);
+    db.run('COMMIT'); persist(db); return {ok:true as const,points:achievement.count};
+  } catch { try { db.run('ROLLBACK'); } catch {} return {ok:false as const,error:'Награда уже получена.'}; }
+}
+export async function getCommunityLeaderboard() {
+  const db=await getDb();
+  return many<any>(db,`SELECT c.id,c.name,
+    (SELECT COUNT(*) FROM orders o WHERE o.user_id=c.id AND o.service='Стрим-прослушка') AS submitted,
+    (SELECT ROUND(AVG(r.score),1) FROM owner_track_ratings r WHERE r.customer_id=c.id) AS hostScore,
+    (SELECT COUNT(*) FROM owner_track_ratings r WHERE r.customer_id=c.id) AS hostRatings,
+    (SELECT ROUND(AVG(cr.score),1) FROM community_ratings cr WHERE cr.target_id=c.id) AS communityScore,
+    (SELECT COUNT(*) FROM community_ratings cr WHERE cr.target_id=c.id) AS communityRatings
+    FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id=c.id AND o.service='Стрим-прослушка')
+    ORDER BY COALESCE((SELECT AVG(r.score) FROM owner_track_ratings r WHERE r.customer_id=c.id),0) DESC,
+    COALESCE((SELECT AVG(cr.score) FROM community_ratings cr WHERE cr.target_id=c.id),0) DESC, submitted DESC LIMIT 50`);
+}
+export async function rateCommunityMember(raterId:string,targetId:string,score:number) {
+  if(raterId===targetId || !Number.isInteger(score) || score<1 || score>5)return false;
+  const db=await getDb();
+  const target=one<any>(db,"SELECT id FROM customers WHERE id=? AND EXISTS(SELECT 1 FROM orders WHERE user_id=? AND service='Стрим-прослушка')",[targetId,targetId]);
+  const rater=one<any>(db,"SELECT id FROM customers WHERE id=? AND EXISTS(SELECT 1 FROM orders WHERE user_id=? AND service='Стрим-прослушка')",[raterId,raterId]);
+  if(!target||!rater)return false;
+  db.run('INSERT INTO community_ratings (rater_id,target_id,score,created_at) VALUES (?,?,?,?) ON CONFLICT(rater_id,target_id) DO UPDATE SET score=excluded.score,created_at=excluded.created_at',[raterId,targetId,score,new Date().toISOString()]);
+  persist(db); return true;
+}
+export async function setOwnerTrackRating(orderId:string,score:number,comment='') {
+  if(!Number.isInteger(score)||score<1||score>10)return false;
+  const db=await getDb(); const order=one<any>(db,"SELECT id,user_id AS userId FROM orders WHERE id=? AND service='Стрим-прослушка'",[orderId]); if(!order?.userId)return false;
+  db.run('INSERT INTO owner_track_ratings (order_id,customer_id,score,comment,rated_at) VALUES (?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET score=excluded.score,comment=excluded.comment,rated_at=excluded.rated_at',[orderId,order.userId,score,String(comment).slice(0,300),new Date().toISOString()]);
+  persist(db); return true;
+}
+export async function getPublicStreamQueue() {
+  const db=await getDb();
+  const rows=many<any>(db,`SELECT o.id,o.track,o.status,o.created_at AS createdAt,o.user_id AS customerId,
+    u.id AS audioFileId, r.score AS hostScore,r.comment AS hostComment,r.rated_at AS ratedAt
+    FROM orders o LEFT JOIN uploads u ON u.order_id=o.id
+    LEFT JOIN owner_track_ratings r ON r.order_id=o.id
+    WHERE o.service='Стрим-прослушка' AND o.archived_at IS NULL
+    ORDER BY CASE o.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 WHEN 'Новый' THEN 2 WHEN 'Прослушан' THEN 3 ELSE 4 END, o.created_at ASC LIMIT 100`);
+  return rows.map(row=>{let brief:any={};try{brief=JSON.parse(row.brief||'{}')}catch{};return {...row,brief:undefined,artist:typeof brief.artist==='string'?brief.artist:'Исполнитель',genre:typeof brief.genre==='string'?brief.genre:'',comment:undefined};});
+}
+
 export async function listPortfolio(activeOnly=true) { const db=await getDb(); return many<any>(db,`SELECT id,title,artist,genre,description,original_path AS originalPath,mixed_path AS mixedPath,active,created_at AS createdAt FROM portfolio_samples ${activeOnly?'WHERE active=1':''} ORDER BY created_at DESC`,[]).map(({originalPath,mixedPath,...x})=>({...x,hasOriginal:Boolean(originalPath),hasMixed:Boolean(mixedPath)})); }
 export async function addPortfolioSample(item:{id:string;title:string;artist:string;genre:string;description:string;originalPath:string|null;mixedPath:string|null}) { const db=await getDb(); db.run('INSERT INTO portfolio_samples (id,title,artist,genre,description,original_path,mixed_path,active,created_at) VALUES (?,?,?,?,?,?,?,1,?)',[item.id,item.title,item.artist,item.genre,item.description,item.originalPath,item.mixedPath,new Date().toISOString()]); persist(db); }
 export async function updatePortfolioSample(id:string,item:{title:string;artist:string;genre:string;description:string;active:boolean;originalPath?:string|null;mixedPath?:string|null}) {
