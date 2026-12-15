@@ -24,7 +24,9 @@ export async function POST(r:Request,c:{params:Promise<{id:string}>}) {
   const png = Buffer.from(match[1], 'base64');
   const pngMagic = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   if (png.length < 100 || png.length > 256 * 1024 || !png.subarray(0, 8).equals(pngMagic)) return NextResponse.json({ error: 'Не удалось проверить изображение подписи.' }, { status: 400 });
-  const ok = await acceptContract(id, customer.id, versionHash, signatureData);
+  const pointsToUse = Number.isInteger(b?.pointsToUse) ? b.pointsToUse : 0;
+  if (pointsToUse < 0 || pointsToUse > 50) return NextResponse.json({ error: 'Можно списать не более 50 SP на этот заказ.' }, { status: 400 });
+  const ok = await acceptContract(id, customer.id, versionHash, signatureData, pointsToUse);
   if (ok) await recordAuditEvent({ actorType: 'customer', actorId: customer.id, action: 'contract.signed', entityType: 'order', entityId: id });
   return ok ? NextResponse.json({ ok: true, acceptedAt: new Date().toISOString() }) : NextResponse.json({ error: 'Договор изменился. Обнови страницу и проверь условия.' }, { status: 409 });
 }
