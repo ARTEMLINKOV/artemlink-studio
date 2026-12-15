@@ -370,7 +370,7 @@ export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdA
     return { ...order, giftApplied: Boolean(giftApplied) };
   } catch (error) { try { db.run('ROLLBACK'); } catch {} throw error; }
 }
-export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
+export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId,archived_at AS archivedAt FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
 export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=?',[orderId]); }
 export async function setOrderPayment(orderId:string, paymentStatus:'Оплачен'|'Ожидает оплаты'|'Возврат', price?:string, dueDate?:string) { const db=await getDb(); db.run('UPDATE orders SET payment_status=?,price=COALESCE(?,price),due_date=COALESCE(?,due_date) WHERE id=?',[paymentStatus,price ?? null,dueDate ?? null,orderId]); persist(db); return getOrderById(orderId); }
 export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) {
