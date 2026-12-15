@@ -232,7 +232,7 @@ export async function removeOrder(id: string) {
 export async function listOrders(includeArchived = false) {
   const db = await getDb();
   const archiveClause = includeArchived ? 'IS NOT NULL' : 'IS NULL';
-  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt,gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
+  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt,gift_applied AS giftApplied,points_used AS pointsUsed,(SELECT score FROM owner_track_ratings WHERE order_id=orders.id) AS hostScore,(SELECT comment FROM owner_track_ratings WHERE order_id=orders.id) AS hostComment FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
   return orders.map(order => ({ ...order, files: many<Omit<Upload, 'storedName'>>(db, 'SELECT id,order_id AS orderId,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at', [order.id]), versions: many<Omit<ProjectVersion, 'storedName'>>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC', [order.id]) }));
 }
 export async function addUpload(upload: Upload) {
@@ -391,11 +391,11 @@ export async function saveContract(orderId:string, input:{price:string;currency:
 export async function getContract(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT price,currency,due_date AS dueDate,scope,revisions,version_hash AS versionHash,accepted_at AS acceptedAt,accepted_by AS acceptedBy,signature_data AS signatureData,signature_hash AS signatureHash FROM order_contracts WHERE order_id=?',[orderId]); }
 export async function acceptContract(orderId:string, customerId:string, versionHash:string, signatureData:string, pointsToUse=0) {
   const db=await getDb();
-  const c=one<any>(db,'SELECT version_hash AS versionHash,accepted_at AS acceptedAt FROM order_contracts WHERE order_id=?',[orderId]);
+  const c=one<any>(db,'SELECT version_hash AS versionHash,accepted_at AS acceptedAt,price FROM order_contracts WHERE order_id=?',[orderId]);
   const order=one<any>(db,'SELECT gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE id=? AND user_id=?',[orderId,customerId]);
   if(!c || c.acceptedAt || c.versionHash!==versionHash || !order || !Number.isInteger(pointsToUse) || pointsToUse<0 || pointsToUse>50 || order.pointsUsed>0)return false;
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
-  if(pointsToUse>balance || order.giftApplied && pointsToUse>0)return false;
+  if(pointsToUse>balance || order.giftApplied && pointsToUse>0 || pointsToUse>0 && Number(String(c.price).replace(',','.'))<=0)return false;
   const signatureHash=crypto.createHash('sha256').update(signatureData).digest('hex');
   db.run('BEGIN TRANSACTION');
   try {
