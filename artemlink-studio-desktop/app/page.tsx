@@ -503,7 +503,7 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
   }, [section, ownerAuthenticated]);
   useEffect(() => { if(section === 'client' && customer) { loadCustomerOrders(); loadCustomerStreamSubmissions(); loadCustomerRewards(); } }, [section,customer]);
   useEffect(() => { if(section === 'home') void loadStreamLeaderboard(); },[section,streamLeaderboardMode]);
-  useEffect(() => { if(section !== 'stream') return;void loadStreamQueue();void loadStreamChat();void loadStreamLeaderboard();const t=window.setInterval(()=>{void loadStreamQueue();void loadStreamChat();void loadStreamLeaderboard();},1800);return()=>window.clearInterval(t); }, [section,customer?.id,streamLeaderboardMode,dismissedStreamVotes,streamVoteTrack?.id]);
+  useEffect(() => { if(section !== 'stream') return;const source=new EventSource('/api/stream/events?mode='+streamLeaderboardMode);source.onmessage=(event)=>{try{const data=JSON.parse(event.data);const q=data.queue||[];setStreamQueue(q);setCommunityLeaderboard(data.leaderboard||[]);setStreamChatMessages(data.chat||[]);if(customer&&!streamVoteTrack){const pending=q.find((x:any)=>x.hostScore!==null&&x.hostScore!==undefined&&x.myScore==null&&x.customerId!==customer.id&&!dismissedStreamVotes.includes(x.id)&&['В эфире','Прослушан'].includes(x.status));if(pending){setStreamVoteTrack(pending);setStreamVoteScore(5);}}}catch{}};return()=>source.close(); }, [section,customer?.id,streamLeaderboardMode,dismissedStreamVotes,streamVoteTrack?.id]);
   useEffect(() => {
     if (!customer || section !== "client") return;
     void loadCustomerNotifications();
