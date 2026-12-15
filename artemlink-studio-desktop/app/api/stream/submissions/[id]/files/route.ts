@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import fs from 'node:fs/promises';import path from 'node:path';import crypto from 'node:crypto';
-import { addStreamUpload,consumeStreamUploadToken,streamUploadTokenIsValid } from '../../../../../../lib/store';
+import { addStreamUpload,completeStreamSubmissionUpload,consumeStreamUploadToken,streamUploadTokenIsValid } from '../../../../../../lib/store';
 import { getCustomerSession,isSameOriginRequest } from '../../../../../../lib/auth';
 import { readBoundedFormData } from '../../../../../../lib/request-body';
 import { acquireUploadSlot,consumeRateLimit } from '../../../../../../lib/rate-limit';
@@ -23,7 +23,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   const root=await fs.realpath(await (async()=>{const p=path.join(process.env.ARTEMLINK_DATA_DIR||path.join(process.cwd(),'.artemlink-data'),'stream-uploads');await fs.mkdir(p,{recursive:true});return p;})());
   const dir=path.join(root,id);await fs.mkdir(dir,{recursive:true});const realDir=await fs.realpath(dir);const rel=path.relative(root,realDir);if(!rel||rel.startsWith('..')||path.isAbsolute(rel))return NextResponse.json({error:'Недопустимая папка.'},{status:400});
   const stored=path.join(realDir,crypto.randomUUID()+ext);await fs.writeFile(stored,bytes,{flag:'wx',mode:0o600});
-  try{await addStreamUpload({id:crypto.randomUUID(),submissionId:id,originalName:path.basename(file.name).slice(0,180),storedName:stored,mimeType:mime,size:bytes.length,createdAt:new Date().toISOString()});if(!(await consumeStreamUploadToken(id,token)))throw new Error('upload-token-race');}
+  try{await addStreamUpload({id:crypto.randomUUID(),submissionId:id,originalName:path.basename(file.name).slice(0,180),storedName:stored,mimeType:mime,size:bytes.length,createdAt:new Date().toISOString()});if(!(await consumeStreamUploadToken(id,token)))throw new Error('upload-token-race');await completeStreamSubmissionUpload(id);}
   catch(e){await fs.rm(stored,{force:true});throw e;}
   return NextResponse.json({ok:true},{status:201});
  }catch{return NextResponse.json({error:'Не удалось сохранить аудиофайл.'},{status:500});}finally{release();}
