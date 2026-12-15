@@ -537,7 +537,7 @@ export async function setStreamOwnerRating(id:string,score:number,comment='') {
   const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;
 }
 export async function getPublicStreamQueue(customerId?:string) {
-  const db=await getDb();return many<any>(db,`SELECT s.id,s.title AS track,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,u.id AS audioFileId,my.score AS myScore,
+  const db=await getDb();return many<any>(db,`SELECT s.id,s.title AS track,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,s.customer_id AS customerId,u.id AS audioFileId,my.score AS myScore,
     (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityScore,
     (SELECT COUNT(*) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityRatings
     FROM stream_submissions s LEFT JOIN stream_uploads u ON u.submission_id=s.id LEFT JOIN stream_track_ratings my ON my.submission_id=s.id AND my.rater_id=?
