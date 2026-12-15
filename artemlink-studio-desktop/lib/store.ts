@@ -412,6 +412,7 @@ export async function acceptContract(orderId:string, customerId:string, versionH
     else db.run('UPDATE orders SET points_used=? WHERE id=? AND user_id=?',[pointsToUse,orderId,customerId]);
     db.run('UPDATE order_contracts SET accepted_at=?,accepted_by=?,signature_data=?,signature_hash=? WHERE order_id=? AND version_hash=?',[new Date().toISOString(),customerId,signatureData,signatureHash,orderId,versionHash]);
     if(order.giftApplied) db.run("UPDATE customer_benefits SET status='used',used_at=? WHERE customer_id=? AND benefit_type='first_distribution' AND reservation_order_id=?",[new Date().toISOString(),customerId,orderId]);
+    if(order.giftApplied) db.run("UPDATE orders SET payment_status='Оплачен' WHERE id=? AND user_id=?",[orderId,customerId]);
     db.run('COMMIT'); persist(db); return true;
   } catch { try { db.run('ROLLBACK'); } catch {} return false; }
 }
