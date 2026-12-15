@@ -23,7 +23,7 @@ async function getDb(): Promise<Database> {
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS owner (id INTEGER PRIMARY KEY CHECK(id=1), salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, avatar_path TEXT);
       CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS customer_benefits (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, benefit_type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'available', reservation_order_id TEXT, created_at TEXT NOT NULL, used_at TEXT, UNIQUE(customer_id,benefit_type));
       CREATE TABLE IF NOT EXISTS achievement_claims (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, achievement_id TEXT NOT NULL, points INTEGER NOT NULL, created_at TEXT NOT NULL, UNIQUE(customer_id,achievement_id));
@@ -68,6 +68,8 @@ async function getDb(): Promise<Database> {
     const contractColumns = many<{ name: string }>(db, 'PRAGMA table_info(order_contracts)');
     if (!contractColumns.some(c => c.name === 'signature_data')) db.run('ALTER TABLE order_contracts ADD COLUMN signature_data TEXT');
     if (!contractColumns.some(c => c.name === 'signature_hash')) db.run('ALTER TABLE order_contracts ADD COLUMN signature_hash TEXT');
+    const customerColumns = many<{ name: string }>(db, 'PRAGMA table_info(customers)');
+    if (!customerColumns.some(c => c.name === 'avatar_path')) db.run('ALTER TABLE customers ADD COLUMN avatar_path TEXT');
     const orderColumns = many<{ name: string }>(db, 'PRAGMA table_info(orders)');
     if (!orderColumns.some(c => c.name === 'gift_applied')) db.run('ALTER TABLE orders ADD COLUMN gift_applied INTEGER NOT NULL DEFAULT 0');
     if (!orderColumns.some(c => c.name === 'points_used')) db.run('ALTER TABLE orders ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0');
@@ -295,7 +297,7 @@ export async function getProjectVersion(id: string) {
 }
 
 
-export type Customer = { id: string; name: string; email: string; createdAt: string };
+export type Customer = { id: string; name: string; email: string; createdAt: string; avatarUrl?: string|null };
 export async function createCustomer(name: string, email: string, password: string) {
   const db = await getDb(); const id = crypto.randomUUID(); const hashed = hashPassword(password); const now = new Date().toISOString();
   db.run('BEGIN TRANSACTION');
@@ -310,7 +312,9 @@ export async function authenticateCustomer(email: string, password: string) {
   if (!user || !verifyPassword(password,user.salt,user.passwordHash)) return null;
   return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
 }
-export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers WHERE id=?',[id]); }
+export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,\"SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?\",[id]); }
+export async function updateCustomerProfile(id:string,name:string,avatarPath?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=? WHERE id=?',[name,avatarPath,id]);else db.run('UPDATE customers SET name=? WHERE id=?',[name,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
+export async function getCustomerAvatar(id:string){const db=await getDb();return one<{avatarPath:string}>(db,'SELECT avatar_path AS avatarPath FROM customers WHERE id=?',[id]);}
 export async function listCustomers() { const db=await getDb(); return many<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers ORDER BY created_at DESC'); }
 export async function createCustomerSession(customerId: string) {
   const db=await getDb(); const token=crypto.randomBytes(32).toString('base64url'); const expiresAt=Date.now()+30*24*60*60*1000;
