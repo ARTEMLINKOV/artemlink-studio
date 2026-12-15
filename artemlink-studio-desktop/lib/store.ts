@@ -29,6 +29,13 @@ async function getDb(): Promise<Database> {
       CREATE TABLE IF NOT EXISTS achievement_claims (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, achievement_id TEXT NOT NULL, points INTEGER NOT NULL, created_at TEXT NOT NULL, UNIQUE(customer_id,achievement_id));
       CREATE TABLE IF NOT EXISTS points_ledger (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, delta INTEGER NOT NULL, reason TEXT NOT NULL, reference_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(customer_id,reason,reference_id));
       CREATE TABLE IF NOT EXISTS owner_track_ratings (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 10), comment TEXT NOT NULL DEFAULT '', rated_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS stream_submissions (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, title TEXT NOT NULL, artist TEXT NOT NULL, genre TEXT NOT NULL DEFAULT '', profile_url TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'В очереди', created_at TEXT NOT NULL, upload_token TEXT NOT NULL, owner_score INTEGER, owner_comment TEXT NOT NULL DEFAULT '', owner_rated_at TEXT, priority INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS stream_uploads (id TEXT PRIMARY KEY, submission_id TEXT NOT NULL REFERENCES stream_submissions(id) ON DELETE CASCADE, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS stream_track_ratings (submission_id TEXT NOT NULL REFERENCES stream_submissions(id) ON DELETE CASCADE, rater_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5), created_at TEXT NOT NULL, PRIMARY KEY(submission_id,rater_id));
+      CREATE TABLE IF NOT EXISTS stream_chat (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_stream_submissions_queue ON stream_submissions(status,priority,created_at);
+      CREATE INDEX IF NOT EXISTS idx_stream_chat_created ON stream_chat(created_at);
+
       CREATE TABLE IF NOT EXISTS community_ratings (rater_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, target_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5), created_at TEXT NOT NULL, PRIMARY KEY(rater_id,target_id), CHECK(rater_id <> target_id));
       CREATE TABLE IF NOT EXISTS customer_presence (customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, last_seen INTEGER NOT NULL, current_page TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, created_at TEXT NOT NULL, handled_at TEXT, token_hash TEXT, token_expires_at INTEGER);
@@ -70,6 +77,25 @@ async function getDb(): Promise<Database> {
     if (!orderColumns.some(c => c.name === 'due_date')) db.run("ALTER TABLE orders ADD COLUMN due_date TEXT NOT NULL DEFAULT ''");
     if (!orderColumns.some(c => c.name === 'archived_at')) db.run('ALTER TABLE orders ADD COLUMN archived_at TEXT');
     // One-time compatible import from the previous JSON-based desktop build.
+    // Move legacy stream submissions out of studio orders without losing audio or ratings.
+    db.run(`INSERT OR IGNORE INTO stream_submissions (id,customer_id,title,artist,genre,profile_url,comment,status,created_at,upload_token,owner_score,owner_comment,owner_rated_at,priority)
+      SELECT o.id,o.user_id,o.track,
+        COALESCE(json_extract(o.brief,'$.artist'),'Исполнитель'),
+        COALESCE(json_extract(o.brief,'$.genre'),''),
+        COALESCE(json_extract(o.brief,'$.profile'),''),
+        COALESCE(json_extract(o.brief,'$.comment'),''),
+        CASE WHEN o.status IN ('В очереди','В эфире','Прослушан','Отклонён') THEN o.status ELSE 'В очереди' END,
+        o.created_at,o.upload_token,r.score,COALESCE(r.comment,''),r.rated_at,0
+      FROM orders o LEFT JOIN owner_track_ratings r ON r.order_id=o.id
+      WHERE o.service='Стрим-прослушка' AND o.user_id IS NOT NULL`);
+    db.run(`INSERT OR IGNORE INTO stream_uploads (id,submission_id,original_name,stored_name,mime_type,size,created_at)
+      SELECT u.id,u.order_id,u.original_name,u.stored_name,u.mime_type,u.size,u.created_at
+      FROM uploads u JOIN stream_submissions s ON s.id=u.order_id`);
+    db.run(`INSERT OR IGNORE INTO stream_track_ratings (submission_id,rater_id,score,created_at)
+      SELECT r.order_id,r.customer_id,MIN(5,MAX(1,ROUND(r.score/2.0))),r.rated_at FROM owner_track_ratings r JOIN stream_submissions s ON s.id=r.order_id WHERE 1=0`);
+    db.run("DELETE FROM owner_track_ratings WHERE order_id IN (SELECT id FROM orders WHERE service='Стрим-прослушка')");
+    db.run("DELETE FROM orders WHERE service='Стрим-прослушка'");
+
     const legacyFile = path.join(dataDir, 'store.json');
     if (fs.existsSync(legacyFile) && !one(db, 'SELECT id FROM owner WHERE id=1')) {
       try {
