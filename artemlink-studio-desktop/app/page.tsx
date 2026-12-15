@@ -661,6 +661,7 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
           <a href="#services">Услуги</a>
           <a href="#portfolio">Портфолио</a>
           <a href="#process">Как работаем</a>
+          <button className="nav-stream-link" onClick={()=>setSection("stream")}>Попасть на прослушку</button>
         </nav>
         <div className="top-actions">
           <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)} aria-expanded={countryOpen}>{country}<ChevronDownIcon /></button>
