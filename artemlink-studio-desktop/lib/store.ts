@@ -258,7 +258,7 @@ export async function removeOrder(id: string) {
 export async function listOrders(includeArchived = false) {
   const db = await getDb();
   const archiveClause = includeArchived ? 'IS NOT NULL' : 'IS NULL';
-  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt,gift_applied AS giftApplied,points_used AS pointsUsed,(SELECT score FROM owner_track_ratings WHERE order_id=orders.id) AS hostScore,(SELECT comment FROM owner_track_ratings WHERE order_id=orders.id) AS hostComment FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
+  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt,gift_applied AS giftApplied,points_used AS pointsUsed,(SELECT score FROM owner_track_ratings WHERE order_id=orders.id) AS hostScore,(SELECT comment FROM owner_track_ratings WHERE order_id=orders.id) AS hostComment FROM orders WHERE archived_at ${archiveClause} AND service<>'Стрим-прослушка' ORDER BY created_at DESC`);
   return orders.map(order => ({ ...order, files: many<Omit<Upload, 'storedName'>>(db, 'SELECT id,order_id AS orderId,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at', [order.id]), versions: many<Omit<ProjectVersion, 'storedName'>>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC', [order.id]) }));
 }
 export async function addUpload(upload: Upload) {
@@ -384,7 +384,7 @@ export async function listOnlineCustomers() {
   return many<any>(db, 'SELECT c.id,c.name,c.email,p.last_seen AS lastSeen,p.current_page AS currentPage FROM customer_presence p JOIN customers c ON c.id=p.customer_id WHERE p.last_seen>=? ORDER BY p.last_seen DESC', [Date.now() - 90_000]);
 }
 export async function listCustomerOrders(customerId: string) {
-  const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
+  const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE user_id=? AND service<>'Стрим-прослушка' ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
 }
 export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdAt'|'uploadToken'> & { userId: string }) {
   const db = await getDb();
@@ -475,14 +475,15 @@ export async function claimCustomerAchievement(customerId:string, achievementId:
 export async function getCommunityLeaderboard() {
   const db=await getDb();
   return many<any>(db,`SELECT c.id,c.name,
-    (SELECT COUNT(*) FROM orders o WHERE o.user_id=c.id AND o.service='Стрим-прослушка') AS submitted,
-    (SELECT ROUND(AVG(r.score),1) FROM owner_track_ratings r WHERE r.customer_id=c.id) AS hostScore,
-    (SELECT COUNT(*) FROM owner_track_ratings r WHERE r.customer_id=c.id) AS hostRatings,
-    (SELECT ROUND(AVG(cr.score),1) FROM community_ratings cr WHERE cr.target_id=c.id) AS communityScore,
-    (SELECT COUNT(*) FROM community_ratings cr WHERE cr.target_id=c.id) AS communityRatings
-    FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id=c.id AND o.service='Стрим-прослушка')
-    ORDER BY COALESCE((SELECT AVG(r.score) FROM owner_track_ratings r WHERE r.customer_id=c.id),0) DESC,
-    COALESCE((SELECT AVG(cr.score) FROM community_ratings cr WHERE cr.target_id=c.id),0) DESC, submitted DESC LIMIT 50`);
+    (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id) AS submitted,
+    (SELECT ROUND(AVG(s.owner_score),1) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostScore,
+    (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostRatings,
+    (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id) AS communityScore,
+    (SELECT COUNT(*) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id) AS communityRatings,
+    (SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points
+    FROM customers c WHERE EXISTS (SELECT 1 FROM stream_submissions s WHERE s.customer_id=c.id)
+    ORDER BY COALESCE((SELECT AVG(s.owner_score) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL),0) DESC,
+    COALESCE((SELECT AVG(r.score) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id),0) DESC, submitted DESC LIMIT 50`);
 }
 export async function rateCommunityMember(raterId:string,targetId:string,score:number) {
   if(raterId===targetId || !Number.isInteger(score) || score<1 || score>5)return false;
@@ -493,22 +494,71 @@ export async function rateCommunityMember(raterId:string,targetId:string,score:n
   db.run('INSERT INTO community_ratings (rater_id,target_id,score,created_at) VALUES (?,?,?,?) ON CONFLICT(rater_id,target_id) DO UPDATE SET score=excluded.score,created_at=excluded.created_at',[raterId,targetId,score,new Date().toISOString()]);
   persist(db); return true;
 }
-export async function setOwnerTrackRating(orderId:string,score:number,comment='') {
-  if(!Number.isInteger(score)||score<1||score>10)return false;
-  const db=await getDb(); const order=one<any>(db,"SELECT id,user_id AS userId FROM orders WHERE id=? AND service='Стрим-прослушка'",[orderId]); if(!order?.userId)return false;
-  db.run('INSERT INTO owner_track_ratings (order_id,customer_id,score,comment,rated_at) VALUES (?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET score=excluded.score,comment=excluded.comment,rated_at=excluded.rated_at',[orderId,order.userId,score,String(comment).slice(0,300),new Date().toISOString()]);
-  persist(db); return true;
+export async function createStreamSubmission(input:{customerId:string;title:string;artist:string;genre:string;profileUrl:string;comment:string;priority?:boolean}) {
+  const db=await getDb(); const id=crypto.randomUUID(); const token=crypto.randomBytes(32).toString('base64url');
+  const tokenHash=crypto.createHash('sha256').update(token).digest('hex'); const createdAt=new Date().toISOString();
+  db.run('INSERT INTO stream_submissions (id,customer_id,title,artist,genre,profile_url,comment,status,created_at,upload_token,priority) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    [id,input.customerId,input.title,input.artist,input.genre,input.profileUrl,input.comment,'В очереди',createdAt,tokenHash,input.priority?1:0]);
+  persist(db); return {id,uploadToken:token,createdAt,status:'В очереди'};
+}
+export async function streamUploadTokenIsValid(id:string,token:string) {
+  if(!token||token.length>128)return false;const hash=crypto.createHash('sha256').update(token).digest('hex');const db=await getDb();
+  return Boolean(one<any>(db,'SELECT id FROM stream_submissions WHERE id=? AND upload_token=?',[id,hash]));
+}
+export async function consumeStreamUploadToken(id:string,token:string) {
+  if(!token||token.length>128)return false;const db=await getDb();const hash=crypto.createHash('sha256').update(token).digest('hex');
+  const next=crypto.createHash('sha256').update(crypto.randomBytes(32).toString('base64url')).digest('hex');
+  db.run('UPDATE stream_submissions SET upload_token=? WHERE id=? AND upload_token=?',[next,id,hash]);const ok=db.getRowsModified()===1;if(ok)persist(db);return ok;
+}
+export async function addStreamUpload(upload:{id:string;submissionId:string;originalName:string;storedName:string;mimeType:string;size:number;createdAt:string}) {
+  const db=await getDb();db.run('INSERT INTO stream_uploads (id,submission_id,original_name,stored_name,mime_type,size,created_at) VALUES (?,?,?,?,?,?,?)',[upload.id,upload.submissionId,upload.originalName,upload.storedName,upload.mimeType,upload.size,upload.createdAt]);persist(db);
+}
+export async function getStreamUpload(id:string) {
+  const db=await getDb();return one<any>(db,'SELECT id,submission_id AS submissionId,original_name AS originalName,stored_name AS storedName,mime_type AS mimeType,size,created_at AS createdAt FROM stream_uploads WHERE id=?',[id]);
+}
+export async function listStreamSubmissions() {
+  const db=await getDb();return many<any>(db,`SELECT s.id,s.customer_id AS customerId,c.name AS name,c.email AS email,s.title,s.artist,s.genre,s.profile_url AS profileUrl,s.comment,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,s.priority,u.id AS audioFileId,u.original_name AS originalName,u.size AS audioSize,
+    (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityScore,
+    (SELECT COUNT(*) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityRatings
+    FROM stream_submissions s JOIN customers c ON c.id=s.customer_id LEFT JOIN stream_uploads u ON u.submission_id=s.id
+    ORDER BY CASE s.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 WHEN 'Прослушан' THEN 2 ELSE 3 END,s.priority DESC,s.created_at ASC`);
+}
+export async function updateStreamSubmissionStatus(id:string,status:'В очереди'|'В эфире'|'Прослушан'|'Отклонён') {
+  const db=await getDb();db.run('UPDATE stream_submissions SET status=? WHERE id=?',[status,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;
+}
+export async function setStreamOwnerRating(id:string,score:number,comment='') {
+  if(!Number.isInteger(score)||score<1||score>10)return false;const db=await getDb();
+  db.run('UPDATE stream_submissions SET owner_score=?,owner_comment=?,owner_rated_at=? WHERE id=?',[score,String(comment).slice(0,300),new Date().toISOString(),id]);
+  const ok=db.getRowsModified()>0;if(ok)persist(db);return ok;
 }
 export async function getPublicStreamQueue() {
-  const db=await getDb();
-  const rows=many<any>(db,`SELECT o.id,o.track,o.brief,o.status,o.created_at AS createdAt,o.user_id AS customerId,
-    u.id AS audioFileId, r.score AS hostScore,r.comment AS hostComment,r.rated_at AS ratedAt
-    FROM orders o LEFT JOIN uploads u ON u.order_id=o.id
-    LEFT JOIN owner_track_ratings r ON r.order_id=o.id
-    WHERE o.service='Стрим-прослушка' AND o.archived_at IS NULL
-    ORDER BY CASE o.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 WHEN 'Новый' THEN 2 WHEN 'Прослушан' THEN 3 ELSE 4 END, o.created_at ASC LIMIT 100`);
-  return rows.map(row=>{let brief:any={};try{brief=JSON.parse(row.brief||'{}')}catch{};return {...row,brief:undefined,artist:typeof brief.artist==='string'?brief.artist:'Исполнитель',genre:typeof brief.genre==='string'?brief.genre:'',comment:undefined};});
+  const db=await getDb();return many<any>(db,`SELECT s.id,s.title AS track,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,u.id AS audioFileId,
+    (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityScore,
+    (SELECT COUNT(*) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityRatings
+    FROM stream_submissions s LEFT JOIN stream_uploads u ON u.submission_id=s.id
+    WHERE s.status IN ('В очереди','В эфире','Прослушан') ORDER BY CASE s.status WHEN 'В эфире' THEN 0 WHEN 'В очереди' THEN 1 ELSE 2 END,s.priority DESC,s.created_at ASC LIMIT 100`);
 }
+export async function rateStreamTrack(submissionId:string,raterId:string,score:number) {
+  if(!Number.isInteger(score)||score<1||score>5)return {ok:false,reason:'invalid'};const db=await getDb();
+  const track=one<any>(db,"SELECT id,customer_id AS customerId,owner_score AS ownerScore FROM stream_submissions WHERE id=? AND status IN ('В эфире','Прослушан')",[submissionId]);
+  if(!track||track.customerId===raterId||track.ownerScore===null)return {ok:false,reason:'unavailable'};
+  const existing=one<any>(db,'SELECT score FROM stream_track_ratings WHERE submission_id=? AND rater_id=?',[submissionId,raterId]);
+  db.run('INSERT INTO stream_track_ratings (submission_id,rater_id,score,created_at) VALUES (?,?,?,?) ON CONFLICT(submission_id,rater_id) DO UPDATE SET score=excluded.score,created_at=excluded.created_at',[submissionId,raterId,score,new Date().toISOString()]);
+  if(!existing)db.run('INSERT OR IGNORE INTO points_ledger (id,customer_id,delta,reason,reference_id,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),raterId,1,'stream-rating',submissionId+':'+raterId,new Date().toISOString()]);
+  persist(db);return {ok:true,earned:existing?0:1};
+}
+export async function getStreamLeaderboard(mode:'artists'|'listeners'='artists') {
+  const db=await getDb();
+  if(mode==='listeners')return many<any>(db,`SELECT c.id,c.name,(SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings FROM customers c WHERE EXISTS(SELECT 1 FROM stream_track_ratings r WHERE r.rater_id=c.id) ORDER BY points DESC,ratings DESC LIMIT 50`);
+  return getCommunityLeaderboard();
+}
+export async function addStreamChatMessage(customerId:string,body:string) {
+  const db=await getDb();const id=crypto.randomUUID();const createdAt=new Date().toISOString();db.run('INSERT INTO stream_chat (id,customer_id,body,created_at) VALUES (?,?,?,?)',[id,customerId,body.slice(0,500),createdAt]);persist(db);return {id,customerId,body:body.slice(0,500),createdAt};
+}
+export async function listStreamChatMessages(after='') {
+  const db=await getDb();return many<any>(db,`SELECT m.id,m.customer_id AS customerId,c.name,m.body,m.created_at AS createdAt FROM stream_chat m JOIN customers c ON c.id=m.customer_id ${after?'WHERE m.created_at>?':''} ORDER BY m.created_at DESC LIMIT 100`,after?[after]:[]).reverse();
+}
+
 
 export async function listPortfolio(activeOnly=true) { const db=await getDb(); return many<any>(db,`SELECT id,title,artist,genre,description,original_path AS originalPath,mixed_path AS mixedPath,active,created_at AS createdAt FROM portfolio_samples ${activeOnly?'WHERE active=1':''} ORDER BY created_at DESC`,[]).map(({originalPath,mixedPath,...x})=>({...x,hasOriginal:Boolean(originalPath),hasMixed:Boolean(mixedPath)})); }
 export async function addPortfolioSample(item:{id:string;title:string;artist:string;genre:string;description:string;originalPath:string|null;mixedPath:string|null}) { const db=await getDb(); db.run('INSERT INTO portfolio_samples (id,title,artist,genre,description,original_path,mixed_path,active,created_at) VALUES (?,?,?,?,?,?,?,1,?)',[item.id,item.title,item.artist,item.genre,item.description,item.originalPath,item.mixedPath,new Date().toISOString()]); persist(db); }
