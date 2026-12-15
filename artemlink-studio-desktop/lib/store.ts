@@ -454,7 +454,7 @@ const STREAM_ACHIEVEMENTS = [
 ];
 export async function getCustomerRewards(customerId:string) {
   const db=await getDb();
-  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service='Стрим-прослушка'",[customerId])?.count||0;
+  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_submissions WHERE customer_id=?",[customerId])?.count||0;
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
   const claimed=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
   const benefit=one<any>(db,"SELECT status,reservation_order_id AS reservationOrderId,created_at AS createdAt,used_at AS usedAt FROM customer_benefits WHERE customer_id=? AND benefit_type='first_distribution'",[customerId]);
@@ -515,6 +515,11 @@ export async function addStreamUpload(upload:{id:string;submissionId:string;orig
 }
 export async function getStreamUpload(id:string) {
   const db=await getDb();return one<any>(db,'SELECT id,submission_id AS submissionId,original_name AS originalName,stored_name AS storedName,mime_type AS mimeType,size,created_at AS createdAt FROM stream_uploads WHERE id=?',[id]);
+}
+export async function listCustomerStreamSubmissions(customerId:string) {
+  const db=await getDb();return many<any>(db,`SELECT s.id,s.title,s.artist,s.genre,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,u.original_name AS originalName,u.size AS audioSize,
+    (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r WHERE r.submission_id=s.id) AS communityScore
+    FROM stream_submissions s LEFT JOIN stream_uploads u ON u.submission_id=s.id WHERE s.customer_id=? ORDER BY s.created_at DESC`,[customerId]);
 }
 export async function listStreamSubmissions() {
   const db=await getDb();return many<any>(db,`SELECT s.id,s.customer_id AS customerId,c.name AS name,c.email AS email,s.title,s.artist,s.genre,s.profile_url AS profileUrl,s.comment,s.status,s.created_at AS createdAt,s.owner_score AS hostScore,s.owner_comment AS hostComment,s.owner_rated_at AS ratedAt,s.priority,u.id AS audioFileId,u.original_name AS originalName,u.size AS audioSize,
