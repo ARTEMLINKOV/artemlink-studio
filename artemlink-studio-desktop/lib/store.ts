@@ -384,9 +384,9 @@ export async function saveContract(orderId:string, input:{price:string;currency:
 export async function getContract(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT price,currency,due_date AS dueDate,scope,revisions,version_hash AS versionHash,accepted_at AS acceptedAt,accepted_by AS acceptedBy,signature_data AS signatureData,signature_hash AS signatureHash FROM order_contracts WHERE order_id=?',[orderId]); }
 export async function acceptContract(orderId:string, customerId:string, versionHash:string, signatureData:string, pointsToUse=0) {
   const db=await getDb();
-  const c=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]);
+  const c=one<any>(db,'SELECT version_hash AS versionHash,accepted_at AS acceptedAt FROM order_contracts WHERE order_id=?',[orderId]);
   const order=one<any>(db,'SELECT gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE id=? AND user_id=?',[orderId,customerId]);
-  if(!c || c.versionHash!==versionHash || !order || !Number.isInteger(pointsToUse) || pointsToUse<0 || pointsToUse>50 || order.pointsUsed>0)return false;
+  if(!c || c.acceptedAt || c.versionHash!==versionHash || !order || !Number.isInteger(pointsToUse) || pointsToUse<0 || pointsToUse>50 || order.pointsUsed>0)return false;
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
   if(pointsToUse>balance || order.giftApplied && pointsToUse>0)return false;
   const signatureHash=crypto.createHash('sha256').update(signatureData).digest('hex');

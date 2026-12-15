@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 type QueueItem={id:string;track:string;artist:string;genre:string;status:string;createdAt:string;customerId:string;audioFileId:string|null;hostScore:number|null;hostComment:string|null};
 type Leader={id:string;name:string;submitted:number;hostScore:number|null;hostRatings:number;communityScore:number|null;communityRatings:number};
 export default function StreamView(){
