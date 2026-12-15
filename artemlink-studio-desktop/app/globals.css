@@ -1344,3 +1344,20 @@ html,body{overflow-x:hidden}
 .sv-chat-log b{color:#a98bff;font-size:12px}
 .sv-chat-log p{grid-column:1/-1;margin:0;color:#f0f0f3;font-size:13px;overflow-wrap:anywhere}
 .sv-chat-log time{grid-column:2;grid-row:1;color:#898b98;font-size:10px}
+
+
+/* Remove legacy fixed-dark form colors so account and studio UI follow the active theme. */
+.customer-auth-card{background:var(--surface)!important;border-color:var(--line-soft)!important;color:var(--ink)!important;box-shadow:var(--shadow-soft)}
+.customer-auth-card label{color:var(--ink)!important}
+.customer-auth-card input,.support-widget input,.support-widget textarea,.project-chat textarea,.orders-panel>textarea{background:var(--surface-soft)!important;color:var(--ink)!important;border-color:var(--line-soft)!important}
+.auth-switch{border-color:var(--line-soft)}
+.auth-switch button{color:var(--muted-ink);border-color:var(--line-soft);border-radius:999px}
+.auth-switch button.active{background:var(--accent-blue);border-color:var(--accent-blue);color:#fff}
+.customer-auth-card small{color:var(--muted-ink)}
+.customer-welcome,.customer-order,.customer-notification,.project-chat,.orders-panel,.notification-inbox{color:var(--ink)}
+.customer-order,.customer-notification{border-color:var(--line-soft);background:var(--surface)}
+.customer-order p,.customer-notification p{color:var(--muted-ink)}
+.customer-order small,.customer-notification small{color:var(--muted-ink)}
+:root[data-theme="dark"] .customer-auth-card{background:var(--surface)!important}
+:root[data-theme="dark"] .customer-auth-card input{background:var(--surface-soft)!important;color:var(--ink)!important}
+:root[data-theme="dark"] .stream-chat-compose input{background:var(--surface-soft);color:var(--ink)}
