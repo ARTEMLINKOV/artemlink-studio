@@ -225,7 +225,7 @@ export async function removeOrder(id: string) {
 export async function listOrders(includeArchived = false) {
   const db = await getDb();
   const archiveClause = includeArchived ? 'IS NOT NULL' : 'IS NULL';
-  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
+  const orders = many<any>(db, `SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,archived_at AS archivedAt,gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE archived_at ${archiveClause} ORDER BY created_at DESC`);
   return orders.map(order => ({ ...order, files: many<Omit<Upload, 'storedName'>>(db, 'SELECT id,order_id AS orderId,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at', [order.id]), versions: many<Omit<ProjectVersion, 'storedName'>>(db, 'SELECT id,order_id AS orderId,label,original_name AS originalName,mime_type AS mimeType,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC', [order.id]) }));
 }
 export async function addUpload(upload: Upload) {
@@ -351,7 +351,7 @@ export async function listOnlineCustomers() {
   return many<any>(db, 'SELECT c.id,c.name,c.email,p.last_seen AS lastSeen,p.current_page AS currentPage FROM customer_presence p JOIN customers c ON c.id=p.customer_id WHERE p.last_seen>=? ORDER BY p.last_seen DESC', [Date.now() - 90_000]);
 }
 export async function listCustomerOrders(customerId: string) {
-  const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
+  const db=await getDb(); return many<any>(db,`SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,gift_applied AS giftApplied,points_used AS pointsUsed FROM orders WHERE user_id=? ORDER BY created_at DESC`,[customerId]).map(o=>({...o,files:many<any>(db,'SELECT id,original_name AS originalName,size,created_at AS createdAt FROM uploads WHERE order_id=? ORDER BY created_at',[o.id]),versions:many<any>(db,'SELECT id,label,original_name AS originalName,size,created_at AS createdAt FROM project_versions WHERE order_id=? ORDER BY created_at DESC',[o.id])}));
 }
 export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdAt'|'uploadToken'> & { userId: string }) {
   const db = await getDb();
