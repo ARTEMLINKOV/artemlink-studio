@@ -312,7 +312,7 @@ export async function authenticateCustomer(email: string, password: string) {
   if (!user || !verifyPassword(password,user.salt,user.passwordHash)) return null;
   return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
 }
-export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,\"SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?\",[id]); }
+export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,'SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?',[id]); }
 export async function updateCustomerProfile(id:string,name:string,avatarPath?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=? WHERE id=?',[name,avatarPath,id]);else db.run('UPDATE customers SET name=? WHERE id=?',[name,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
 export async function getCustomerAvatar(id:string){const db=await getDb();return one<{avatarPath:string}>(db,'SELECT avatar_path AS avatarPath FROM customers WHERE id=?',[id]);}
 export async function listCustomers() { const db=await getDb(); return many<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers ORDER BY created_at DESC'); }
@@ -478,7 +478,7 @@ export async function claimCustomerAchievement(customerId:string, achievementId:
 }
 export async function getCommunityLeaderboard() {
   const db=await getDb();
-  return many<any>(db,`SELECT c.id,c.name,
+  return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
     (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id) AS submitted,
     (SELECT ROUND(AVG(s.owner_score),1) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostScore,
     (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostRatings,
@@ -558,7 +558,7 @@ export async function rateStreamTrack(submissionId:string,raterId:string,score:n
 }
 export async function getStreamLeaderboard(mode:'artists'|'listeners'='artists') {
   const db=await getDb();
-  if(mode==='listeners')return many<any>(db,`SELECT c.id,c.name,(SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings FROM customers c WHERE EXISTS(SELECT 1 FROM stream_track_ratings r WHERE r.rater_id=c.id) ORDER BY points DESC,ratings DESC LIMIT 50`);
+  if(mode==='listeners')return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,(SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings FROM customers c WHERE EXISTS(SELECT 1 FROM stream_track_ratings r WHERE r.rater_id=c.id) ORDER BY points DESC,ratings DESC LIMIT 50`);
   return getCommunityLeaderboard();
 }
 export async function addStreamChatMessage(customerId:string,body:string) {
