@@ -85,7 +85,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const files = form.getAll('files').filter((item): item is File => item instanceof File && item.size > 0);
 
     if (!files.length) return NextResponse.json({ error: 'Выбери хотя бы один файл.' }, { status: 400 });
-    if (isStreamSubmission && (files.length !== 1 || files[0].size > 100 * 1024 * 1024 || !/\\.(wav|mp3|flac|aiff?)$/i.test(files[0].name))) {
+    if (isStreamSubmission && (files.length !== 1 || files[0].size > 100 * 1024 * 1024 || !/\.(wav|mp3|flac|aiff?)$/i.test(files[0].name))) {
       return NextResponse.json({ error: 'Для стрим-прослушки можно загрузить один аудиофайл WAV, MP3, FLAC или AIFF размером до 100 МБ.' }, { status: 415 });
     }
     const total = files.reduce((sum, file) => sum + file.size, 0);
