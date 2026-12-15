@@ -6,7 +6,7 @@ import path from 'node:path';
 import { getOwnerSession, isSameOriginRequest } from '../../../../lib/auth';
 import { getOrderStoredFiles, removeOrder, updateOrder, setOrderArchived, type OrderStatus } from '../../../../lib/store';
 export const runtime = 'nodejs';
-const statuses: OrderStatus[] = ['Новый', 'В работе', 'Ожидает ответа', 'Завершён', 'Отменён'];
+const statuses: OrderStatus[] = ['Новый', 'В работе', 'Ожидает ответа', 'Завершён', 'Отменён', 'В очереди', 'В эфире', 'Прослушан', 'Отклонён'];
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   if (!(await getOwnerSession())) return NextResponse.json({ error: 'Требуется вход владельца.' }, { status: 401 });

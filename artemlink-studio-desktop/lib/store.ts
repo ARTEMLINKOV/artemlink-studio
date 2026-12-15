@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 
-export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён';
+export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён' | 'В очереди' | 'В эфире' | 'Прослушан' | 'Отклонён';
 export type Upload = { id: string; orderId: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
 export type ProjectVersion = { id: string; orderId: string; label: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
 export type Order = { id: string; name: string; email: string; country: string; service: string; track: string; brief: string; status: OrderStatus; createdAt: string; uploadToken: string; userId?: string | null; paymentStatus?: 'Ожидает оплаты' | 'Оплачен' | 'Возврат'; price?: string; dueDate?: string };
