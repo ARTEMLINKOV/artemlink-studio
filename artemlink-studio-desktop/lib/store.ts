@@ -312,7 +312,7 @@ export async function authenticateCustomer(email: string, password: string) {
   if (!user || !verifyPassword(password,user.salt,user.passwordHash)) return null;
   return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
 }
-export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,'SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?',[id]); }
+export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,`SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?`,[id]); }
 export async function updateCustomerProfile(id:string,name:string,avatarPath?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=? WHERE id=?',[name,avatarPath,id]);else db.run('UPDATE customers SET name=? WHERE id=?',[name,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
 export async function getCustomerAvatar(id:string){const db=await getDb();return one<{avatarPath:string}>(db,'SELECT avatar_path AS avatarPath FROM customers WHERE id=?',[id]);}
 export async function listCustomers() { const db=await getDb(); return many<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers ORDER BY created_at DESC'); }
@@ -466,7 +466,7 @@ export async function getCustomerRewards(customerId:string) {
 }
 export async function claimCustomerAchievement(customerId:string, achievementId:string) {
   const db=await getDb(); const achievement=STREAM_ACHIEVEMENTS.find(a=>a.id===achievementId); if(!achievement)return {ok:false as const,error:'Ачивка не найдена.'};
-  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service='Стрим-прослушка'",[customerId])?.count||0;
+  const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_submissions WHERE customer_id=?",[customerId])?.count||0;
   if(submitted<achievement.count)return {ok:false as const,error:'Ачивка пока не открыта.'};
   db.run('BEGIN TRANSACTION');
   try {
