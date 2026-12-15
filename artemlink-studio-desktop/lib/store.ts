@@ -371,7 +371,7 @@ export async function addCustomerOrder(input: Omit<Order,'id'|'status'|'createdA
   } catch (error) { try { db.run('ROLLBACK'); } catch {} throw error; }
 }
 export async function getOrderForCustomer(orderId:string, customerId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId,archived_at AS archivedAt FROM orders WHERE id=? AND user_id=?',[orderId,customerId]); }
-export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId FROM orders WHERE id=?',[orderId]); }
+export async function getOrderById(orderId:string) { const db=await getDb(); return one<any>(db,'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt,payment_status AS paymentStatus,price,due_date AS dueDate,user_id AS userId,archived_at AS archivedAt FROM orders WHERE id=?',[orderId]); }
 export async function setOrderPayment(orderId:string, paymentStatus:'Оплачен'|'Ожидает оплаты'|'Возврат', price?:string, dueDate?:string) { const db=await getDb(); db.run('UPDATE orders SET payment_status=?,price=COALESCE(?,price),due_date=COALESCE(?,due_date) WHERE id=?',[paymentStatus,price ?? null,dueDate ?? null,orderId]); persist(db); return getOrderById(orderId); }
 export async function saveContract(orderId:string, input:{price:string;currency:string;dueDate:string;scope:string;revisions:string}) {
   const db=await getDb();
@@ -458,7 +458,7 @@ export async function setOwnerTrackRating(orderId:string,score:number,comment=''
 }
 export async function getPublicStreamQueue() {
   const db=await getDb();
-  const rows=many<any>(db,`SELECT o.id,o.track,o.status,o.created_at AS createdAt,o.user_id AS customerId,
+  const rows=many<any>(db,`SELECT o.id,o.track,o.brief,o.status,o.created_at AS createdAt,o.user_id AS customerId,
     u.id AS audioFileId, r.score AS hostScore,r.comment AS hostComment,r.rated_at AS ratedAt
     FROM orders o LEFT JOIN uploads u ON u.order_id=o.id
     LEFT JOIN owner_track_ratings r ON r.order_id=o.id
