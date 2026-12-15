@@ -1332,3 +1332,15 @@ html,body{overflow-x:hidden}
 .hero-art{overflow:visible!important}
 .hero-art .disc{right:-22%!important}
 @media(max-width:600px){.customer-profile-card{flex-direction:column}.customer-avatar{width:72px;height:72px;flex-basis:72px}.customer-profile-actions{width:100%}.customer-profile-actions button{flex:1}}
+
+.sv-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#1a1b22;border-radius:10px;margin:12px 0}
+.sv-tabs button{border:0;border-radius:8px;padding:9px;background:transparent;color:#aaaab5;font:inherit;font-size:11px;cursor:pointer}
+.sv-tabs button.active{background:#343541;color:#fff}
+.sv-leader img{width:26px;height:26px;object-fit:cover;border-radius:50%;margin-right:7px;vertical-align:middle}
+.sv-chat{margin:0 0 42px;padding:22px;border:1px solid #34343b;border-radius:16px;background:#15151b}
+.sv-chat .sv-section-head h2{margin:8px 0 0}
+.sv-chat-log{display:grid;gap:8px;max-height:230px;overflow:auto}
+.sv-chat-log article{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 12px;border-radius:10px;background:#20212a}
+.sv-chat-log b{color:#a98bff;font-size:12px}
+.sv-chat-log p{grid-column:1/-1;margin:0;color:#f0f0f3;font-size:13px;overflow-wrap:anywhere}
+.sv-chat-log time{grid-column:2;grid-row:1;color:#898b98;font-size:10px}
