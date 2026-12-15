@@ -1107,3 +1107,7 @@ footer{gap:22px}
 .service-card>a .button-glyph svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.55}
 .cta-actions .button-glyph{width:21px;height:21px;flex-basis:21px}
 .cta-actions .button-glyph svg{width:21px;height:21px}
+
+
+/* Keep the vinyl tactile and graphic, without artificial bloom. */
+.hero-art:before,.disc:before{display:none!important;content:none!important}
