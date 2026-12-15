@@ -619,17 +619,15 @@ export default function Home() {
     <main>
       <header className="topbar">
         <a className="brand" href="#" onClick={() => setSection("home")}><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></a>
-        <nav>
-          <a href="#services">Услуги</a><a href="#portfolio">Портфолио</a><a href="#process">Как работаем</a>
+        <nav aria-label="Основная навигация">
+          <a href="#services">Услуги</a>
+          <a href="#portfolio">Портфолио</a>
+          <a href="#process">Как работаем</a>
         </nav>
         <div className="top-actions">
-          <button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "light" ? "dark" : "light")} aria-label={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} aria-pressed={theme === "dark"}>
-            {theme === "light" ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>}
-            <span>{theme === "light" ? "Тёмная тема" : "Светлая тема"}</span>
-          </button>
-          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)}>{country}<ChevronDownIcon /></button>
-          {isDesktopApp && <button className="outline-btn" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр сайта" : "Управление"}</button>}
-          <button className="outline-btn distribution-nav" onClick={() => setSection("distribution")}>Дистрибуция <ArrowIcon /></button><button className="outline-btn" onClick={() => setSection("client")}><UserIcon /> Личный кабинет</button><button className="outline-btn" onClick={()=>setSupportOpen(true)}><SupportIcon /> Поддержка</button>
+          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)} aria-expanded={countryOpen}>{country}<ChevronDownIcon /></button>
+          {isDesktopApp && <button className="admin-link" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр" : "Управление"}</button>}
+          <button className="account-link" onClick={() => setSection("client")}><UserIcon /><span>Кабинет</span></button>
         </div>
       </header>
 
@@ -645,8 +643,16 @@ export default function Home() {
             <h1>Сильный микс.<br/><span>Готовый релиз.</span></h1>
             <p className="lead">Доводим музыку до профессионального звучания и помогаем выпустить её на стриминговых площадках. Сведение, мастеринг и дистрибуция — в одной студии, с понятным процессом и вниманием к каждой детали.</p>
             <p className="hero-proof">7 ЛЕТ ПРАКТИКИ В ЗВУКОРЕЖИССУРЕ · СВЕДЕНИЕ · МАСТЕРИНГ · ДИСТРИБУЦИЯ</p>
-            <div className="hero-buttons"><button className="primary-btn" onClick={() => {setService("Сведение");setSection("client");}}>Заказать сведение <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => {setService("Мастеринг");setSection("client");}}>Заказать мастеринг <b><ArrowIcon /></b></button><button className="primary-btn" onClick={() => setSection("distribution")}>Отправить релиз <b><ArrowIcon /></b></button><button className="outline-btn" onClick={() => setSection("stream")}>Трек на стрим <ArrowIcon /></button><a className="text-link" href="#portfolio">Слушать примеры <span><ArrowIcon direction="down" /></span></a></div>
-            <div className="hero-meta"><span>01 / СВЕДЕНИЕ</span><span>02 / МАСТЕРИНГ</span><span>03 / ДИСТРИБУЦИЯ</span></div>
+            <div className="hero-buttons">
+              <button className="primary-btn hero-primary" onClick={() => document.getElementById("services")?.scrollIntoView({behavior:"smooth"})}>
+                <span className="button-glyph"><ServiceGlyph kind="mix" /></span>
+                <span>Выбрать услугу</span>
+              </button>
+              <a className="text-link hero-listen" href="#portfolio">
+                <span className="button-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg></span>
+                <span>Слушать примеры</span>
+              </a>
+            </div>
           </div>
           <div className="hero-art">
             <div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>ARTEMLINK</small></div></div></div>
@@ -654,10 +660,8 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="ticker"><span>СВЕДЕНИЕ</span><b aria-hidden="true">·</b><span>МАСТЕРИНГ</span><b aria-hidden="true">·</b><span>ДИСТРИБУЦИЯ</span><b aria-hidden="true">·</b><span>ТВОЯ МУЗЫКА</span></section>
-
         <section className="section" id="services">
-          <div className="section-head"><div><div className="eyebrow">ЧТО МЫ ДЕЛАЕМ</div><h2>От исходников<br/>до готового звучания.</h2></div><p>Сначала можно просто послушать примеры и понять, подходит ли тебе результат. Если захочешь продолжить — обсудим задачу, сроки и стоимость до начала работы.</p></div>
+          <div className="section-head"><div><div className="eyebrow">УСЛУГИ СТУДИИ</div><h2>От первой записи<br/>до релиза.</h2></div><p>Сведение, мастеринг и подготовка релизов. Понятные условия, аккуратная работа и внимание к звучанию.</p></div>
           <div className="service-tabs" role="tablist" aria-label="Направления ARTEMLINK STUDIO">
             <button role="tab" aria-selected={serviceTab==="mixing"} className={serviceTab==="mixing"?"active":""} onClick={()=>setServiceTab("mixing")}>СВЕДЕНИЕ И МАСТЕРИНГ</button>
             <button role="tab" aria-selected={serviceTab==="distribution"} className={serviceTab==="distribution"?"active":""} onClick={()=>setServiceTab("distribution")}>ДИСТРИБУЦИЯ</button>
@@ -679,7 +683,16 @@ export default function Home() {
 
         <section className="process section" id="process"><div className="eyebrow">ПРОСТОЙ ПРОЦЕСС</div><h2>Понятный процесс.<br/>Без лишних шагов.</h2><div className="steps"><div><b>01</b><h3>Расскажи о треке</h3><p>Коротко опиши трек и желаемое звучание. Референсы можно приложить, но это необязательно.</p></div><div><b>02</b><h3>Утверди условия</h3><p>До начала работы согласуем объём, стоимость, сроки и количество правок.</p></div><div><b>03</b><h3>Обсуждай процесс</h3><p>Получай промежуточные версии и обсуждай правки в чате проекта.</p></div><div><b>04</b><h3>Забери мастер</h3><p>Скачай готовые файлы. История версий и переписка останутся в личном кабинете.</p></div></div></section>
 
-        <section className="cta"><div><div className="eyebrow">ЕСТЬ ИДЕЯ ИЛИ ГОТОВЫЙ ТРЕК?</div><h2>Обсудим, что нужно<br/>твоей музыке.</h2></div><div className="hero-buttons"><button className="primary-btn" onClick={() => setSection("client")}>Обсудить задачу <ArrowIcon /></button><button className="outline-btn" onClick={() => setSection("stream")}>Отправить трек на стрим <ArrowIcon /></button></div></section>
+        <section className="cta">
+          <div>
+            <div className="eyebrow">ТВОЙ СЛЕДУЮЩИЙ РЕЛИЗ</div>
+            <h2>Давай сделаем<br/>его звучание сильнее.</h2>
+          </div>
+          <div className="cta-actions">
+            <button className="primary-btn" onClick={() => setSection("client")}>Обсудить проект <ArrowIcon /></button>
+            <button className="cta-text-link" onClick={() => setSection("stream")}>Отправить трек на стрим</button>
+          </div>
+        </section>
       </>}
 
 
@@ -843,8 +856,12 @@ export default function Home() {
       {contractOpen && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setContractOpen(false)}><CloseIcon /></button><div className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</div><h2>УСЛОВИЯ ЗАКАЗА</h2><p>Это пока не готовый к подписанию юридический документ. После выбора применимого права подготовим отдельный договор между двумя физическими лицами.</p><div className="contract-preview"><b>Заказчик:</b> {name}<br/><b>Исполнитель:</b> Артём (ФИО и данные будут добавлены)<br/><b>Страна заказчика:</b> {country}<br/><b>Услуга:</b> {service}<br/><b>Проект:</b> {track}<br/><b>Описание:</b> {brief || "Не указано"}<br/><b>Цена и срок:</b> согласуются отдельно до заключения договора.</div><label className="check"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Я понимаю, что это предварительный просмотр, а не подписание договора.</label><button className="primary-btn" disabled={!accepted} onClick={()=>{setContractOpen(false);setNotice("Данные сохранены только в демонстрации. Подписание будет включено после реализации юридического модуля.");}}>Подтвердить ознакомление</button></div></div>}
 
       {ownerPreview && isDesktopApp && <div className="preview-ribbon"><span>ПРЕДПРОСМОТР ПУБЛИЧНОГО САЙТА — КЛИЕНТСКИЙ ВИД</span><button onClick={()=>{setOwnerPreview(false);setSection("owner");}}>Вернуться в панель владельца <ArrowIcon /></button></div>}
-      <footer><div className="brand"><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></div><span>© 2026 ARTEMLINK STUDIO</span><span>Сведение · Мастеринг · Дистрибуция</span><div className="social-icons">{socialLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noreferrer" aria-label={link.platform} title={link.platform}><SocialGlyph platform={link.platform}/></a>)}</div></footer>
-      <button className="support-fab" onClick={()=>setSupportOpen(true)} aria-label="Открыть чат поддержки"><SupportIcon /></button>
+      <footer>
+        <div className="brand"><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></div>
+        <span>© 2026 ARTEMLINK STUDIO</span>
+        <button className="footer-contact" onClick={() => setSupportOpen(true)}>Связаться</button>
+        <div className="social-icons">{socialLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noreferrer" aria-label={link.platform} title={link.platform}><SocialGlyph platform={link.platform}/></a>)}</div>
+      </footer>
       {supportOpen && <div className="support-widget"><div className="support-widget-head"><b>ПОДДЕРЖКА ARTEMLINK</b><button onClick={()=>setSupportOpen(false)}><CloseIcon /></button></div>{supportThreadId ? <><div className="support-chat-log">{supportMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={supportReply} onChange={e=>setSupportReply(e.target.value)} placeholder="Напиши сообщение…"/><button className="primary-btn" onClick={sendSupportReply}>Отправить</button></> : <><p className="muted">Оставь вопрос — я отвечу в этом чате. Не закрывай браузер, чтобы сохранить доступ к переписке.</p><input value={supportName} onChange={e=>setSupportName(e.target.value)} placeholder="Твоё имя"/><input value={supportEmail} onChange={e=>setSupportEmail(e.target.value)} placeholder="E-mail"/><textarea value={supportBody} onChange={e=>setSupportBody(e.target.value)} placeholder="Чем могу помочь?"/><button className="primary-btn" onClick={submitSupport}>Отправить сообщение</button></>}</div>}
       {viewContract && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setViewContract(null)}><CloseIcon /></button><div className="eyebrow">УСЛОВИЯ ЗАКАЗА</div><h2>ДОГОВОР НА УСЛУГИ</h2><div className="contract-reading-label">ПОЛНЫЙ ТЕКСТ ДОГОВОРА · ПРОЧИТАЙ ПЕРЕД ПОДПИСАНИЕМ</div><div className="contract-preview"><b>Заказчик:</b> {customer?.name} · {customer?.email}<br/><b>Исполнитель:</b> ARTEMLINK STUDIO (реквизиты Исполнителя должны быть внесены в окончательную редакцию до запуска)<br/><b>Проект:</b> {customerOrders.find(o=>o.id===contractOrderId)?.track||"Музыкальный проект"}<br/><b>Услуга:</b> {customerOrders.find(o=>o.id===contractOrderId)?.service||"Аудиопроизводство"}<br/><b>Стоимость:</b> {viewContract.price} {viewContract.currency}<br/><b>Срок:</b> {viewContract.dueDate||"Согласуется сторонами"}<br/><b>Количество раундов правок:</b> {viewContract.revisions}<br/><b>Состав работ:</b><br/>{viewContract.scope}<hr/><b>Основные условия</b><br/>1. Заказчик подтверждает наличие прав и разрешений на переданные аудиоматериалы, композиции, исполнения, семплы и иные объекты.<br/>2. Исполнитель использует исходники только для выполнения согласованного заказа и не публикует проект в портфолио без отдельного согласия Заказчика.<br/>3. Включённое количество правок ограничено указанным выше числом и первоначальным техническим заданием. Новые задачи согласуются и оплачиваются отдельно.<br/>4. Финальные файлы передаются после согласования результата и полной оплаты, если стороны письменно не договорились иначе.<br/>5. Стороны обязуются не раскрывать непубличные исходники, черновики и переписку, кроме случаев, необходимых для исполнения заказа или предусмотренных законом.<br/>6. Заказчик проверяет результат и направляет единый список замечаний в течение 5 календарных дней после получения версии.<br/>7. Настоящие условия являются индивидуальным заданием к договору оказания услуг. До публичного запуска в договор должны быть добавлены полные юридические данные Исполнителя и проверено применимое право.</div>{viewContract.acceptedAt?<div className="signed-contract"><p className="notice">Договор подписан: {new Date(viewContract.acceptedAt).toLocaleString("ru-RU")}. Редакция: {viewContract.versionHash?.slice(0,16)} · Подпись сохранена.</p>{viewContract.signatureData&&<img className="saved-signature" src={viewContract.signatureData} alt="Сохранённая подпись клиента"/>}<p className="muted">Сохранены подпись, идентификатор аккаунта, время и хеш редакции договора. Это простая электронная подпись, а не квалифицированная электронная подпись.</p></div>:<><p className="muted">Проверь полный текст договора выше. Подпись ниже будет связана с этой редакцией и твоим аккаунтом.</p><div className="signature-area"><label>ТВОЯ ПОДПИСЬ</label><canvas ref={signatureCanvasRef} className="signature-pad" width={640} height={180} onPointerDown={beginSignature} onPointerMove={moveSignature} onPointerUp={endSignature} onPointerCancel={endSignature} aria-label="Поле для рукописной подписи"/><div className="signature-actions"><button className="outline-btn" onClick={clearSignature}>Очистить</button><button className="primary-btn" disabled={!signatureDrawn} onClick={acceptCustomerContract}>Подписать договор <ArrowIcon /></button></div></div><p className="muted">Эта подпись фиксирует согласие с электронной редакцией договора. Для документов, где закон требует квалифицированную подпись, понадобится отдельный сертифицированный сервис.</p></>}</div></div>}
     </main>
