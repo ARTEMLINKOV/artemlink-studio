@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useRef, type PointerEvent } from "react";
 type Country = "Беларусь" | "Россия" | "Украина" | "Казахстан" | "Другая страна";
 type Sample = { id: string; title: string; artist: string; genre: string; description?: string; hasOriginal?: boolean; hasMixed?: boolean; active?: number };
 type ChatMessage = {id:string;senderRole:string;senderName:string;body:string;createdAt:string};
-type StudioOrder = {id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;archivedAt?:string|null;files?:Array<{id:string;originalName:string;size:number;mimeType:string;createdAt?:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>};
+type StudioOrder = {id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;archivedAt?:string|null;giftApplied?:number|boolean;pointsUsed?:number;hostScore?:number|null;hostComment?:string|null;files?:Array<{id:string;originalName:string;size:number;mimeType:string;createdAt?:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>};
 
 
 function ArrowIcon({direction="up-right"}:{direction?:"up-right"|"down"|"left"}) {
