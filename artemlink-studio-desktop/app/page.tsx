@@ -666,7 +666,7 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
           <a href="#services">Услуги</a>
           <a href="#portfolio">Портфолио</a>
           <a href="#process">Как работаем</a>
-          <button className="nav-stream-link" onClick={()=>setSection("stream")}>Попасть на прослушку</button>
+          <a className="nav-stream-link" href="/stream">Попасть на прослушку</a>
         </nav>
         <div className="top-actions">
           <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)} aria-expanded={countryOpen}>{country}<ChevronDownIcon /></button>
@@ -697,7 +697,7 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
                 <span className="button-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg></span>
                 <span>Слушать примеры</span>
               </a>
-              <button className="hero-stream-link" onClick={()=>setSection("stream")}><span className="live-dot"/> Прямой эфир</button>
+              <a className="hero-stream-link" href="/stream"><span className="live-dot"/> Прямой эфир</a>
             </div>
           </div>
           <div className="hero-art">
@@ -736,10 +736,10 @@ export default function Home({initialSection='home'}:{initialSection?:'home'|'st
           </div>
           <div className="cta-actions">
             <button className="primary-btn" onClick={() => setSection("client")}>Обсудить проект <ArrowIcon /></button>
-            <button className="cta-text-link" onClick={() => setSection("stream")}>Отправить трек на стрим</button>
+            <a className="cta-text-link" href="/stream">Попасть на прослушку</a>
           </div>
         </section>
-        {socialLinks.some(link=>link.platform.toLowerCase().includes('twitch'))&&<section className="home-live-section section"><div className="section-head"><div><div className="eyebrow">ARTEMLINK / LIVE</div><h2>Сейчас в эфире.</h2></div><span className="live-indicator"><i className="live-dot"/> ПРЯМОЙ ЭФИР</span></div><div className="home-live-player"><iframe src={`https://player.twitch.tv/?channel=${(socialLinks.find(link=>link.platform.toLowerCase().includes('twitch'))?.url.match(/twitch\.tv\\/([^/?#]+)/i)||[])[1]||''}&parent=${embedParent}&muted=true`} allowFullScreen title="ARTEMLINK live Twitch"/></div><button className="home-live-float" onClick={()=>setSection('stream')}>Отправить трек на прослушку <ArrowIcon/></button></section>}
+        {socialLinks.some(link=>link.platform.toLowerCase().includes('twitch'))&&<section className="home-live-section section"><div className="section-head"><div><div className="eyebrow">ARTEMLINK / LIVE</div><h2>Сейчас в эфире.</h2></div><span className="live-indicator"><i className="live-dot"/> ПРЯМОЙ ЭФИР</span></div><div className="home-live-player"><iframe src={`https://player.twitch.tv/?channel=${(socialLinks.find(link=>link.platform.toLowerCase().includes('twitch'))?.url.match(/twitch\.tv\\/([^/?#]+)/i)||[])[1]||''}&parent=${embedParent}&muted=true`} allowFullScreen title="ARTEMLINK live Twitch"/></div><a className="home-live-float" href="/stream">Отправить трек на прослушку <ArrowIcon/></a></section>}
         <section className="home-rating-section section"><div className="section-head"><div><div className="eyebrow">LIVE COMMUNITY</div><h2>Артисты и слушатели.</h2></div><button className="text-link" onClick={()=>setSection('stream')}>Весь рейтинг <ArrowIcon/></button></div><div className="home-rating-grid">{communityLeaderboard.slice(0,4).map((person:any,i:number)=><article key={person.id}><span>{String(i+1).padStart(2,'0')}</span><b>{person.name}</b><small>{person.submitted} треков · {person.hostScore??'—'}/10</small></article>)}</div></section>
       </>}
 
