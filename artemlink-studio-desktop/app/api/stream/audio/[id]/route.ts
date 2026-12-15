@@ -4,9 +4,11 @@ import path from 'node:path';
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { getOrderById, getUpload } from '../../../../../lib/store';
+import { consumeRateLimit } from '../../../../../lib/rate-limit';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 function rangeFor(header:string|null,size:number){if(!header)return null;const m=/^bytes=(\d*)-(\d*)$/.exec(header.trim());if(!m)return false as const;let start:number,end:number;if(!m[1]){const suffix=Number(m[2]);if(!suffix)return false as const;start=Math.max(0,size-suffix);end=size-1;}else{start=Number(m[1]);end=m[2]?Number(m[2]):size-1;}if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return false as const;return {start,end:Math.min(end,size-1)};}
 export async function GET(request:Request,context:{params:Promise<{id:string}>}){
+ const rate=consumeRateLimit(request,'public-stream-audio',240,15*60*1000);if(rate.limited)return NextResponse.json({error:'Слишком много запросов к аудио. Попробуй позже.'},{status:429,headers:{'Retry-After':String(rate.retryAfterSeconds)}});
  const {id}=await context.params;if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:'Файл не найден.'},{status:404});
  const upload=await getUpload(id);if(!upload)return NextResponse.json({error:'Файл не найден.'},{status:404});
  const order=await getOrderById(upload.orderId);if(!order||order.service!=='Стрим-прослушка'||order.archivedAt)return NextResponse.json({error:'Файл не найден.'},{status:404});

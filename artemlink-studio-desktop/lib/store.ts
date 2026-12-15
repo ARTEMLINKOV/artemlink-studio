@@ -193,7 +193,12 @@ export async function consumeUploadToken(orderId: string, token: string) {
 }
 export async function updateOrder(id: string, status: OrderStatus) {
   const db = await getDb();
+  const before=one<any>(db,'SELECT user_id AS userId,gift_applied AS giftApplied FROM orders WHERE id=?',[id]);
   db.run('UPDATE orders SET status=? WHERE id=?', [status, id]);
+  if(status==='Отменён' && before?.userId && before.giftApplied) {
+    db.run("UPDATE customer_benefits SET status='available',reservation_order_id=NULL WHERE customer_id=? AND benefit_type='first_distribution' AND reservation_order_id=? AND status='reserved'",[before.userId,id]);
+    db.run('UPDATE orders SET gift_applied=0 WHERE id=?',[id]);
+  }
   const row = one<Omit<Order, 'uploadToken'>>(db, 'SELECT id,name,email,country,service,track,brief,status,created_at AS createdAt FROM orders WHERE id=?', [id]);
   if (row) persist(db);
   return row;
