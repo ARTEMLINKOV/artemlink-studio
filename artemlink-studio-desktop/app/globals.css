@@ -1372,3 +1372,25 @@ html,body{overflow-x:hidden}
 .hero-art .disc:before{content:none!important;display:none!important}
 .hero-art .disc-inner{box-shadow:none!important}
 @media(max-width:600px){.hero-art{right:-30%!important;top:45%!important;width:78%!important;height:70%!important;max-height:none!important;opacity:.32}.hero-art .hero-disc-position{width:min(78vw,440px)!important;right:-8%!important}.hero-art .disc{width:100%!important}}
+
+
+.stream-payment-page{max-width:820px;min-height:80vh;margin:0 auto;padding:52px 24px 90px;color:var(--ink)}
+.stream-payment-back{display:inline-block;margin-bottom:58px;color:var(--muted-ink);font-size:13px;text-decoration:none}
+.stream-payment-page header .eyebrow{color:var(--accent-blue)}
+.stream-payment-page h1{margin:18px 0 8px;font-size:clamp(38px,7vw,68px);letter-spacing:-.065em;line-height:1}
+.stream-payment-page header p{color:var(--muted-ink);font-size:15px}
+.stream-payment-price{margin:28px 0 36px;font-size:38px;font-weight:800;letter-spacing:-.05em}
+.stream-payment-options{display:grid;gap:12px}
+.stream-payment-method{display:flex;align-items:center;gap:17px;padding:20px;border:1px solid var(--line-soft);border-radius:18px;background:var(--surface)}
+.stream-payment-mark{width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;border-radius:14px;font-weight:850;font-size:15px}
+.stream-payment-mark.belarus{background:#e8edf8;color:#244c91}
+.stream-payment-mark.russia{background:#e7f0fa;color:#1769aa}
+.stream-payment-mark.donationalerts{background:#fff1d9;color:#9a5d00}
+.stream-payment-info{flex:1;min-width:0}
+.stream-payment-info h2{margin:0 0 4px;font-size:16px}
+.stream-payment-info p{margin:0;color:var(--muted-ink);font-size:12px}
+.stream-payment-info small{display:block;margin-top:6px;color:var(--muted-ink);font-size:10px}
+.stream-payment-status{padding:7px 10px;border-radius:999px;background:var(--surface-soft);color:var(--muted-ink);font-size:10px;font-weight:700}
+.stream-payment-note{margin:22px 0 0;padding:16px 18px;border-radius:14px;background:var(--surface-soft);color:var(--muted-ink);font-size:12px;line-height:1.7}
+.stream-payment-page footer{margin-top:24px;padding:0;border:0;color:var(--muted-ink);font-size:12px;letter-spacing:0}
+@media(max-width:520px){.stream-payment-page{padding:34px 18px 70px}.stream-payment-back{margin-bottom:42px}.stream-payment-method{padding:15px;gap:12px}.stream-payment-mark{width:44px;height:44px;flex-basis:44px}.stream-payment-status{font-size:9px}}
