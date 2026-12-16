@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { createPriorityPayment, listPriorityPayments } from '../../../../../lib/priority-payments';
-import { getCustomerSession, getOwnerSession, isSameOriginRequest } from '../../../../../lib/auth';
-import { readBoundedJson } from '../../../../../lib/request-body';
-import { consumeRateLimit } from '../../../../../lib/rate-limit';
+import { createPriorityPayment, listPriorityPayments } from '../../../../lib/priority-payments';
+import { getCustomerSession, getOwnerSession, isSameOriginRequest } from '../../../../lib/auth';
+import { readBoundedJson } from '../../../../lib/request-body';
+import { consumeRateLimit } from '../../../../lib/rate-limit';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
