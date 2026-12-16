@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { confirmPriorityPayment } from '../../../../../../../lib/priority-payments';
-import { getOwnerSession, isSameOriginRequest } from '../../../../../../../lib/auth';
+import { confirmPriorityPayment } from '../../../../../../lib/priority-payments';
+import { getOwnerSession, isSameOriginRequest } from '../../../../../../lib/auth';
 export const runtime='nodejs';
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}) {
   if(!(await isSameOriginRequest()))return NextResponse.json({error:'Недопустимый источник запроса.'},{status:403});
