@@ -480,7 +480,7 @@ export async function getCustomerRewards(customerId:string) {
     {id:'participant',name:'Участник',count:5},
     {id:'regular_listener',name:'Завсегдатай',count:15},
     {id:'community',name:'Опора комьюнити',count:30},
-    {id:' эфир',name:'Голос эфира',count:60}
+    {id:'air_voice',name:'Голос эфира',count:60}
   ];
   const activityTier=[...activityTiers].reverse().find(t=>activityScore>=t.count)||activityTiers[0];
   const nextActivityTier=activityTiers.find(t=>t.count>activityScore)||null;
