@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { applyYooMoneyNotification, verifyYooMoneyNotification } from '../../../../../../lib/priority-payments';
+import { applyYooMoneyNotification, verifyYooMoneyNotification } from '../../../../../lib/priority-payments';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export async function POST(request:Request) {
