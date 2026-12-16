@@ -701,7 +701,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             </div>
           </div>
           <div className="hero-art">
-            <div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>ARTEMLINK</small></div></div></div>
+            <div className="hero-disc-position"><div className="disc"><div className="disc-inner"><div className="disc-label">AL<br/><small>ARTEMLINK</small></div></div></div></div>
             <div className="art-caption"><span>INDEPENDENT SOUND</span><span>EST. 2026</span></div>
           </div>
         </section>
