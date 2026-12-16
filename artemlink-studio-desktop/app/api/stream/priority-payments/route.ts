@@ -29,9 +29,9 @@ export async function POST(request:Request) {
   let amount:string, currency:'BYN'|'RUB';
   if(provider==='yoomoney'){amount='300.00';currency='RUB';}
   else {
-    const configured=process.env.STREAM_PRIORITY_BYN_AMOUNT;
-    if(!configured || !/^\d+(\.\d{1,2})?$/.test(configured))
-      return NextResponse.json({error:'Белорусская цена ещё не настроена владельцем сайта.'},{status:503});
+    const configured=process.env.STREAM_PRIORITY_BYN_AMOUNT || '10.00';
+    if(!/^\d+(\.\d{1,2})?$/.test(configured))
+      return NextResponse.json({error:'Некорректная настройка цены в BYN.'},{status:503});
     amount=configured;currency='BYN';
   }
   const payment=await createPriorityPayment({provider,amount,currency,customerId:customer?.id||null,customerName,contact,trackTitle,artist});
