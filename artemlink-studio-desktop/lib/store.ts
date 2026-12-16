@@ -452,17 +452,46 @@ const STREAM_ACHIEVEMENTS = [
   { id:'stream_5', count:5, title:'Уже знакомы', description:'Пять треков — это уже не случайность.' },
   { id:'stream_10', count:10, title:'Свой человек', description:'Десять заходов. Ты знаешь дорогу.' },
   { id:'stream_50', count:50, title:'Ты здесь прописался', description:'Пятьдесят треков. Можно выдавать ключи от студии.' },
-  { id:'stream_100', count:100, title:'Легенда', description:'Сотня треков. Это уже музыкальная биография.' },
+  { id:'stream_100', count:100, title:'Сотня треков', description:'Сто треков. Это уже музыкальная биография.' },
   { id:'stream_500', count:500, title:'Машина', description:'Пятьсот. У тебя отдельная полка в очереди.' },
   { id:'stream_1000', count:1000, title:'Что же дальше...?', description:'Ты прошёл игру. Или только начал?' }
 ];
 export async function getCustomerRewards(customerId:string) {
   const db=await getDb();
   const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_submissions WHERE customer_id=?",[customerId])?.count||0;
+  const votes=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_track_ratings WHERE rater_id=?",[customerId])?.count||0;
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
   const claimed=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
   const benefit=one<any>(db,"SELECT status,reservation_order_id AS reservationOrderId,created_at AS createdAt,used_at AS usedAt FROM customer_benefits WHERE customer_id=? AND benefit_type='first_distribution'",[customerId]);
-  return {balance,submitted,benefit,achievements:STREAM_ACHIEVEMENTS.map(a=>({...a,unlocked:submitted>=a.count,claimed:claimed.some(c=>c.id===a.id),points:a.count}))};
+  // LEGEND is deliberately purchase-only: only paid studio orders that reached the completed state count.
+  const purchases=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service<>'Стрим-прослушка' AND payment_status='Оплачен' AND status='Завершён'",[customerId])?.count||0;
+  const purchaseTiers=[
+    {id:'newcomer',name:'Новичок',count:0,perks:'Старт в ARTEMLINK STUDIO'},
+    {id:'regular',name:'Свой человек',count:3,perks:'Особая отметка в профиле и персональные новости'},
+    {id:'regular_plus',name:'Постоянный',count:7,perks:'Приоритетный ответ по вопросам новых проектов'},
+    {id:'vip',name:'VIP',count:15,perks:'Персональные предложения и ранний доступ к новым возможностям'},
+    {id:'legend',name:'LEGEND',count:30,perks:'Максимальный статус клиента и особые привилегии студии'}
+  ];
+  const purchaseTier=[...purchaseTiers].reverse().find(t=>purchases>=t.count)||purchaseTiers[0];
+  const nextPurchaseTier=purchaseTiers.find(t=>t.count>purchases)||null;
+  const activityScore=submitted+votes;
+  const activityTiers=[
+    {id:'listener',name:'Слушатель',count:0},
+    {id:'participant',name:'Участник',count:5},
+    {id:'regular_listener',name:'Завсегдатай',count:15},
+    {id:'community',name:'Опора комьюнити',count:30},
+    {id:' эфир',name:'Голос эфира',count:60}
+  ];
+  const activityTier=[...activityTiers].reverse().find(t=>activityScore>=t.count)||activityTiers[0];
+  const nextActivityTier=activityTiers.find(t=>t.count>activityScore)||null;
+  return {
+    balance,submitted,votes,benefit,purchases,
+    purchaseTier,nextPurchaseTier,
+    purchaseProgress:nextPurchaseTier?Math.min(100,Math.round(purchases/nextPurchaseTier.count*100)):100,
+    activityScore,activityTier,nextActivityTier,
+    activityProgress:nextActivityTier?Math.min(100,Math.round(activityScore/nextActivityTier.count*100)):100,
+    achievements:STREAM_ACHIEVEMENTS.map(a=>({...a,unlocked:submitted>=a.count,claimed:claimed.some(c=>c.id===a.id),points:a.count}))
+  };
 }
 export async function claimCustomerAchievement(customerId:string, achievementId:string) {
   const db=await getDb(); const achievement=STREAM_ACHIEVEMENTS.find(a=>a.id===achievementId); if(!achievement)return {ok:false as const,error:'Ачивка не найдена.'};
