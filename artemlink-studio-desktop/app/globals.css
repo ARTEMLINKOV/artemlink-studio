@@ -1394,3 +1394,17 @@ html,body{overflow-x:hidden}
 .stream-payment-note{margin:22px 0 0;padding:16px 18px;border-radius:14px;background:var(--surface-soft);color:var(--muted-ink);font-size:12px;line-height:1.7}
 .stream-payment-page footer{margin-top:24px;padding:0;border:0;color:var(--muted-ink);font-size:12px;letter-spacing:0}
 @media(max-width:520px){.stream-payment-page{padding:34px 18px 70px}.stream-payment-back{margin-bottom:42px}.stream-payment-method{padding:15px;gap:12px}.stream-payment-mark{width:44px;height:44px;flex-basis:44px}.stream-payment-status{font-size:9px}}
+
+.loyalty-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 24px}
+.loyalty-card{min-width:0;padding:18px;border:1px solid var(--line-soft);border-radius:16px;background:var(--surface-soft);display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.loyalty-card.community{background:var(--surface)}
+.loyalty-card-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.loyalty-card-top small{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted-ink)}
+.loyalty-mark{font-size:9px;letter-spacing:.12em;font-weight:800;color:var(--muted-ink)}
+.loyalty-name{font-size:clamp(23px,3vw,32px);letter-spacing:-.055em;color:var(--ink)}
+.loyalty-card p{margin:0;color:var(--muted-ink);font-size:11px}
+.loyalty-progress{height:5px;width:100%;overflow:hidden;border-radius:99px;background:var(--line-soft);margin-top:5px}
+.loyalty-progress i{height:100%;display:block;border-radius:99px;background:var(--accent-blue);transition:width .25s ease}
+.loyalty-card>small{font-size:10px;line-height:1.45;color:var(--muted-ink)}
+.loyalty-rule{font-size:10px;line-height:1.45;color:var(--ink);padding-top:7px;border-top:1px solid var(--line-soft);width:100%}
+@media(max-width:680px){.loyalty-grid{grid-template-columns:1fr}.loyalty-card{padding:16px}}
