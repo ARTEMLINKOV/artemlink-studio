@@ -13,7 +13,7 @@
     "verify:desktop": "node scripts/verify-desktop.mjs"
   },
   "dependencies": {
-    "next": "^15.1.0",
+    "next": "^16.5.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sql.js": "^1.13.0",
