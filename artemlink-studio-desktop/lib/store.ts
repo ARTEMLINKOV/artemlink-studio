@@ -414,7 +414,7 @@ export async function saveContract(orderId:string, input:{price:string;currency:
   const db=await getDb();
   const order=one<any>(db,'SELECT gift_applied AS giftApplied,user_id AS userId,points_used AS pointsUsed FROM orders WHERE id=?',[orderId]);
   const previous=one<any>(db,'SELECT version_hash AS versionHash FROM order_contracts WHERE order_id=?',[orderId]);
-  const finalInput=order?.giftApplied ? {...input,price:'0',scope:'Первая дистрибуция предоставлена бесплатно при регистрации.\\n'+input.scope} : input;
+  const finalInput=order?.giftApplied ? {...input,price:'0',scope:'Первая дистрибуция предоставлена бесплатно при регистрации.\n'+input.scope} : input;
   const payload=JSON.stringify(finalInput); const hash=crypto.createHash('sha256').update(payload).digest('hex');
   db.run('BEGIN TRANSACTION');
   try {

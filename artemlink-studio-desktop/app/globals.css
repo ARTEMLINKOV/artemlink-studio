@@ -1408,3 +1408,24 @@ html,body{overflow-x:hidden}
 .loyalty-card>small{font-size:10px;line-height:1.45;color:var(--muted-ink)}
 .loyalty-rule{font-size:10px;line-height:1.45;color:var(--ink);padding-top:7px;border-top:1px solid var(--line-soft);width:100%}
 @media(max-width:680px){.loyalty-grid{grid-template-columns:1fr}.loyalty-card{padding:16px}}
+
+/* Vinyl, hero actions, stream page */
+@keyframes al-spin{to{rotate:360deg}}
+.hero-art .disc{animation:al-spin 8s linear infinite!important}
+.hero-art .disc:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(transparent 0 12%,#ffffff38 17%,transparent 23% 62%,#ffffff24 67%,transparent 73%)}
+.hero-buttons{justify-content:center!important;align-items:center!important}
+.hero-buttons .hero-stream-link{width:auto;padding:13px 24px;border-radius:999px;background:linear-gradient(120deg,#e5484d,#9146ff);color:#fff!important;animation:al-pulse 2s ease-out infinite}
+.hero-buttons .hero-stream-link .live-dot{background:#fff}
+@keyframes al-pulse{0%{box-shadow:0 0 0 0 #e5484d88}100%{box-shadow:0 0 0 14px #e5484d00}}
+.stream-page:before{content:"";display:block;height:34px;margin-bottom:18px;background:repeating-linear-gradient(90deg,#9146ff 0 4px,transparent 4px 10px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 30px,#0005 30px 55px,#000a 55px 90px);opacity:.45}
+.stream-live-grid{align-items:stretch!important}
+.stream-community-panel{height:100%;box-sizing:border-box;margin:0!important}
+.stream-chat-panel,.now-playing{border-top:3px solid #9146ff}
+.twitch-chat{display:block;width:100%;height:480px;border:0;border-radius:12px;margin-top:12px}
+.now-playing{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin:0 0 22px;padding:20px;border-radius:20px;background:var(--surface);color:var(--ink)}
+.now-info{display:grid;gap:4px;flex:1;min-width:180px}
+.now-playing audio{width:min(100%,360px)}
+.now-disc{width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,#e5484d 0 22%,#15151a 24% 45%,#444 47%,#15151a 50%)}
+.now-disc.on{animation:al-spin 2s linear infinite;background-image:conic-gradient(#fff4,#0000 25%,#0000 75%,#fff4),radial-gradient(circle,#e5484d 0 22%,#15151a 24%)}
+.now-disc{flex:none;width:88px;height:88px;border-radius:50%;box-shadow:0 8px 22px #0005}
+.now-disc,.now-disc.on{background:radial-gradient(circle,#fff 0 3%,#e5484d 4% 22%,#0000 23%),conic-gradient(#fff3,#0000 18%,#0000 50%,#fff3 68%,#0000 82%,#fff3),repeating-radial-gradient(circle,#17171d 0 2px,#373741 3px)}

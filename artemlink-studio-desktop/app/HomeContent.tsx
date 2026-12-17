@@ -748,6 +748,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
 
 
       {section === "stream" && <section className="workspace stream-page"><button className="back" onClick={()=>{setSection("home");setNotice("");}}><ArrowIcon direction="left"/> На главную</button><div className="eyebrow">ARTEMLINK STUDIO / LIVE LISTENING</div><h1 className="workspace-title">Отправь трек.<br/>Услышь честный разбор.</h1><p className="distribution-page-lead">Загрузи музыку — трек сразу попадёт в очередь. Смотри эфир, общайся в чате и оценивай других артистов.</p>
+        {(()=>{const now:any=streamQueue.find((x:any)=>x.status==='В эфире');return <section className="now-playing" aria-live="polite"><div className={now?'now-disc on':'now-disc'}/><div className="now-info"><span className="eyebrow">СЕЙЧАС ИГРАЕТ</span><b>{now?now.track:'Ждём следующий трек'}</b><small>{now?now.artist:'Отправь свой трек на прослушку'}</small></div>{now?.audioFileId&&<audio key={now.audioFileId} controls src={`/api/stream/audio/${now.audioFileId}`}/>}</section>})()}
         <div className="stream-live-grid">
           <div className="stream-main-column">
             <div className="stream-live-links">
@@ -760,7 +761,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           <aside className="stream-community-panel">
             <div className="stream-community-head"><div><span className="eyebrow">LIVE COMMUNITY</span><h2>Рейтинг</h2></div></div>
             <div className="stream-rating-tabs"><button className={streamLeaderboardMode==='artists'?'active':''} onClick={()=>setStreamLeaderboardMode('artists')}>Артисты</button><button className={streamLeaderboardMode==='listeners'?'active':''} onClick={()=>setStreamLeaderboardMode('listeners')}>Слушатели</button></div>
-            <div className="stream-community-list">{communityLeaderboard.slice(0,12).map((person:any,index:number)=><article className="stream-community-row" key={person.id}><span className="community-rank">{String(index+1).padStart(2,'0')}</span><div className="community-person">{person.avatarUrl&&<img className="community-avatar" src={person.avatarUrl} alt=""/>}{person.avatarUrl&&<img className="community-avatar" src={person.avatarUrl} alt=""/>}<b>{person.name}</b><small>{streamLeaderboardMode==='artists'?person.submitted+' треков · ARTEMLINK '+(person.hostScore??'—')+'/10 · зрители '+(person.communityScore??'—')+'/5':(person.points||0)+' SP · '+(person.ratings||0)+' оценок'}</small></div></article>)}</div>
+            <div className="stream-community-list">{communityLeaderboard.slice(0,12).map((person:any,index:number)=><article className="stream-community-row" key={person.id}><span className="community-rank">{String(index+1).padStart(2,'0')}</span><div className="community-person">{person.avatarUrl&&<img className="community-avatar" src={person.avatarUrl} alt=""/>}<b>{person.name}</b><small>{streamLeaderboardMode==='artists'?person.submitted+' треков · ARTEMLINK '+(person.hostScore??'—')+'/10 · зрители '+(person.communityScore??'—')+'/5':(person.points||0)+' SP · '+(person.ratings||0)+' оценок'}</small></div></article>)}</div>
             {!communityLeaderboard.length&&<p className="muted">Рейтинг появится после первых прослушек и оценок.</p>}
           </aside>
         </div>

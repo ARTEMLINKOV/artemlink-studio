@@ -10,7 +10,7 @@ const securityHeaders = [
 const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["sql.js"],
+  serverExternalPackages: ["sql.js", "tiktok-live-connector"],
   compress: true,
   async headers() {
     const headers = [...securityHeaders];

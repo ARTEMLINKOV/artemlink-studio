@@ -24,6 +24,7 @@ export function middleware(request: NextRequest) {
     "media-src 'self' blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    "frame-src 'self' https://player.twitch.tv https://www.twitch.tv",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
