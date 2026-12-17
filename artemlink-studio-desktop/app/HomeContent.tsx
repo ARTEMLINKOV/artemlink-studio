@@ -75,6 +75,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   const [displayedRewards,setDisplayedRewards]=useState<string[]>([]);
   const [notificationOpen,setNotificationOpen]=useState(false);
   const [accountMobileOpen,setAccountMobileOpen]=useState(false);
+  const [globalNavOpen,setGlobalNavOpen]=useState(false);
   const [accountTab,setAccountTab]=useState<'profile'|'security'|'messages'>('profile');
   const [directConversations,setDirectConversations]=useState<any[]>([]);
   const [directSearch,setDirectSearch]=useState('');
@@ -802,8 +803,32 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   }, [section, serviceTab, samples.length]);
 
   return (
-    <main>
-      <header className="topbar">
+    <main className="studio-app">
+      <div className="studio-shell">
+        <aside className={"studio-sidebar "+(globalNavOpen?"is-open":"")}>
+          <a className="studio-sidebar-brand" href="#" onClick={e=>{e.preventDefault();setSection("home");setGlobalNavOpen(false);}}><span className="brand-mark">A.</span><span>ARTEMLINK<br/><i>STUDIO</i></span></a>
+          {customer ? <div className="studio-sidebar-user">{customer.avatarUrl?<img src={customer.avatarUrl} alt=""/>:<span className="studio-sidebar-avatar">{customer.name.trim().slice(0,1).toUpperCase()}</span>}<div><b>{customer.name}</b><small>{customer.email}</small></div></div> : <button className="studio-sidebar-login" onClick={()=>{setSection("client");setGlobalNavOpen(false);}}>Войти в аккаунт <ArrowIcon/></button>}
+          <nav className="studio-sidebar-nav" aria-label="Основная навигация">
+            <button className={section==="home"?"active":""} onClick={()=>{setSection("home");setGlobalNavOpen(false);}}><span>⌂</span>Главная</button>
+            <button className={section==="client"&&accountTab==="profile"?"active":""} onClick={()=>{setSection("client");setAccountTab("profile");setGlobalNavOpen(false);}}><span>◉</span>Мой профиль</button>
+            <button onClick={()=>{setSection("client");setAccountTab("profile");setGlobalNavOpen(false);setTimeout(()=>document.getElementById("account-orders")?.scrollIntoView({behavior:"smooth"}),80);}}><span>▣</span>Мои заказы</button>
+            <button className={section==="distribution"?"active":""} onClick={()=>{setSection("distribution");setGlobalNavOpen(false);}}><span>◇</span>Дистрибуция</button>
+            <button className={section==="stream"?"active":""} onClick={()=>{setSection("stream");setGlobalNavOpen(false);}}><span>♫</span>Стрим-прослушка</button>
+            <button onClick={()=>{setSection("client");setAccountTab("profile");setGlobalNavOpen(false);setTimeout(()=>document.getElementById("account-rewards")?.scrollIntoView({behavior:"smooth"}),80);}}><span>♜</span>Награды</button>
+            <button onClick={()=>{setNotificationOpen(true);setSection("client");setGlobalNavOpen(false);void loadCustomerNotifications();}}><span>♧</span>Уведомления{customerNotifications.filter(item=>!item.readAt).length>0&&<i>{customerNotifications.filter(item=>!item.readAt).length}</i>}</button>
+            <button onClick={()=>{setSupportOpen(true);setGlobalNavOpen(false);}}><span>▱</span>Поддержка</button>
+          </nav>
+          <div className="studio-sidebar-bottom">
+            {isDesktopApp&&<button onClick={()=>{if(section==="owner"){setOwnerPreview(true);setSection("home");}else{setOwnerPreview(false);setSection("owner");}setGlobalNavOpen(false);}}><span>⚙</span>Управление</button>}
+            <button onClick={()=>{setSection("client");setAccountTab("security");setGlobalNavOpen(false);}}><span>⛨</span>Данные и приватность</button>
+            <label><span>◎ Язык</span><select value={locale} onChange={e=>setLocale(e.target.value as Locale)}>{(Object.keys(LOCALE_LABELS) as Locale[]).map(code=><option value={code} key={code}>{LOCALE_LABELS[code]}</option>)}</select></label>
+            <button onClick={()=>setTheme(v=>v==="light"?"dark":"light")}><span>◐</span>Оформление <small>{theme==="light"?"Светлая":"Тёмная"}</small></button>
+            {customer&&<button onClick={customerLogout}><span>⇥</span>Выйти</button>}
+          </div>
+        </aside>
+        <div className="studio-stage">
+          <button className="studio-mobile-menu" onClick={()=>setGlobalNavOpen(v=>!v)} aria-expanded={globalNavOpen}><span>☰</span><b>ARTEMLINK STUDIO</b><span className="mobile-menu-spacer"/><span>☷</span></button>
+          <header className="topbar">
         <a className="brand" href="#" onClick={() => setSection("home")}><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></a>
         <nav aria-label="Основная навигация">
           <a href="#services">Услуги</a>
@@ -958,26 +983,6 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
       </section>}
       {section === "client" && <section className="workspace account-workspace">
         <div className="account-layout">
-          {customer && <aside className={`account-sidebar ${accountMobileOpen ? "is-open" : ""}`}>
-            <div className="account-sidebar-brand"><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></div>
-            <div className="account-sidebar-user">{customer.avatarUrl?<img src={customer.avatarUrl} alt=""/>:<span className="account-sidebar-avatar">{customer.name.trim().slice(0,1).toUpperCase()}</span>}<div><b>{customer.name}</b><small>{customer.email}</small></div></div>
-            <nav aria-label="Навигация личного кабинета">
-              <button className={accountTab==="profile"?"active":""} onClick={()=>{setAccountTab("profile");setAccountMobileOpen(false);}}><span>◉</span>Обзор профиля</button>
-              <button onClick={()=>{setAccountTab("profile");setAccountMobileOpen(false);document.getElementById("account-orders")?.scrollIntoView({behavior:"smooth"});}}><span>▣</span>Мои заказы</button>
-              <button onClick={()=>{setSection("distribution");setAccountMobileOpen(false);}}><span>◇</span>Дистрибуция</button>
-              <button onClick={()=>{setSection("stream");setAccountMobileOpen(false);}}><span>♫</span>Стрим-прослушка</button>
-              <button onClick={()=>{setAccountTab("profile");setAccountMobileOpen(false);document.getElementById("account-rewards")?.scrollIntoView({behavior:"smooth"});}}><span>✧</span>Награды и достижения</button>
-              <button onClick={()=>{setNotificationOpen(true);setAccountMobileOpen(false);void loadCustomerNotifications();}}><span>◌</span>Уведомления{customerNotifications.filter(item=>!item.readAt).length>0&&<i>{customerNotifications.filter(item=>!item.readAt).length}</i>}</button>
-              <button className={accountTab==="messages"?"active":""} onClick={()=>{setAccountTab("messages");setAccountMobileOpen(false);void loadDirectConversations();}}><span>▤</span>Сообщения</button>
-              <button className={accountTab==="security"?"active":""} onClick={()=>{setAccountTab("security");setAccountMobileOpen(false);}}><span>⌑</span>Безопасность</button>
-              <button onClick={()=>{setSupportOpen(true);setAccountMobileOpen(false);}}><span>?</span>Поддержка</button>
-            </nav>
-            <div className="account-sidebar-bottom">
-              <label>ЯЗЫК<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}>{(Object.keys(LOCALE_LABELS) as Locale[]).map(code=><option value={code} key={code}>{LOCALE_LABELS[code]}</option>)}</select></label>
-              <button onClick={()=>setTheme(v=>v==="light"?"dark":"light")}>Тема оформления <span>{theme==="light"?"Светлая":"Тёмная"}</span></button>
-              <button onClick={customerLogout}>Выйти из аккаунта</button>
-            </div>
-          </aside>}
           <div className="account-main-content">
             <button className="account-mobile-menu" onClick={()=>setAccountMobileOpen(v=>!v)} aria-expanded={accountMobileOpen}><span>☰</span> Разделы кабинета</button>
             {customer && <section className="account-overview">
@@ -1179,6 +1184,8 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
         <button className="footer-contact" onClick={() => setSupportOpen(true)}>Связаться</button>
         <div className="social-icons">{socialLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noreferrer" aria-label={link.platform} title={link.platform}><SocialGlyph platform={link.platform}/></a>)}</div>
       </footer>
+        </div>
+      </div>
       {supportOpen && <div className="support-widget"><div className="support-widget-head"><b>ПОДДЕРЖКА ARTEMLINK</b><button onClick={()=>setSupportOpen(false)}><CloseIcon /></button></div>{supportThreadId ? <><div className="support-chat-log">{supportMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={supportReply} onChange={e=>setSupportReply(e.target.value)} placeholder="Напиши сообщение…"/><button className="primary-btn" onClick={sendSupportReply}>Отправить</button></> : <><p className="muted">Оставь вопрос — я отвечу в этом чате. Не закрывай браузер, чтобы сохранить доступ к переписке.</p><input value={supportName} onChange={e=>setSupportName(e.target.value)} placeholder="Твоё имя"/><input value={supportEmail} onChange={e=>setSupportEmail(e.target.value)} placeholder="E-mail"/><textarea value={supportBody} onChange={e=>setSupportBody(e.target.value)} placeholder="Чем могу помочь?"/><button className="primary-btn" onClick={submitSupport}>Отправить сообщение</button></>}</div>}
       {viewContract && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setViewContract(null)}><CloseIcon /></button><div className="eyebrow">УСЛОВИЯ ЗАКАЗА</div><h2>ДОГОВОР НА УСЛУГИ</h2><div className="contract-reading-label">ПОЛНЫЙ ТЕКСТ ДОГОВОРА · ПРОЧИТАЙ ПЕРЕД ПОДПИСАНИЕМ</div><div className="contract-preview"><b>Заказчик:</b> {customer?.name} · {customer?.email}<br/><b>Исполнитель:</b> ARTEMLINK STUDIO (реквизиты Исполнителя должны быть внесены в окончательную редакцию до запуска)<br/><b>Проект:</b> {customerOrders.find(o=>o.id===contractOrderId)?.track||"Музыкальный проект"}<br/><b>Услуга:</b> {customerOrders.find(o=>o.id===contractOrderId)?.service||"Аудиопроизводство"}<br/><b>Стоимость:</b> {viewContract.price} {viewContract.currency}<br/>{(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)?<><b>Подарок:</b> первая дистрибуция бесплатно<br/></>:null}{(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)?null:<><b>Скидка SOUND POINTS:</b> {contractPointsToUse}%<br/><b>К оплате после скидки:</b> {(()=>{const n=Number(String(viewContract.price).replace(",", "."));return Number.isFinite(n)?(n*(1-contractPointsToUse/100)).toFixed(2):viewContract.price;})()} {viewContract.currency}<br/></>}
 <b>Срок:</b> {viewContract.dueDate||"Согласуется сторонами"}<br/><b>Количество раундов правок:</b> {viewContract.revisions}<br/><b>Состав работ:</b><br/>{viewContract.scope}<hr/><b>Основные условия</b><br/>1. Заказчик подтверждает наличие прав и разрешений на переданные аудиоматериалы, композиции, исполнения, семплы и иные объекты.<br/>2. Исполнитель использует исходники только для выполнения согласованного заказа и не публикует проект в портфолио без отдельного согласия Заказчика.<br/>3. Включённое количество правок ограничено указанным выше числом и первоначальным техническим заданием. Новые задачи согласуются и оплачиваются отдельно.<br/>4. Финальные файлы передаются после согласования результата и полной оплаты, если стороны письменно не договорились иначе.<br/>5. Стороны обязуются не раскрывать непубличные исходники, черновики и переписку, кроме случаев, необходимых для исполнения заказа или предусмотренных законом.<br/>6. Заказчик проверяет результат и направляет единый список замечаний в течение 5 календарных дней после получения версии.<br/>7. Настоящие условия являются индивидуальным заданием к договору оказания услуг. До публичного запуска в договор должны быть добавлены полные юридические данные Исполнителя и проверено применимое право.</div>{viewContract.acceptedAt?<div className="signed-contract"><p className="notice">Договор подписан: {new Date(viewContract.acceptedAt).toLocaleString("ru-RU")}. Редакция: {viewContract.versionHash?.slice(0,16)} · Подпись сохранена.</p>{viewContract.signatureData&&<img className="saved-signature" src={viewContract.signatureData} alt="Сохранённая подпись клиента"/>}<p className="muted">Сохранены подпись, идентификатор аккаунта, время и хеш редакции договора. Это простая электронная подпись, а не квалифицированная электронная подпись.</p></div>:<><p className="muted">Проверь полный текст договора выше. Подпись ниже будет связана с этой редакцией и твоим аккаунтом.</p>{!(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)&&<div className="contract-points"><label htmlFor="contract-points-range">Использовать SOUND POINTS (до 50% стоимости)</label><input id="contract-points-range" type="range" min="0" max={Number(String(viewContract.price).replace(",", "."))>0?Math.min(50,customerRewards?.balance||0):0} value={contractPointsToUse} onChange={e=>setContractPointsToUse(Number(e.target.value))}/><strong>{contractPointsToUse} SP · скидка {contractPointsToUse}%</strong><small>На балансе: {customerRewards?.balance||0} SP. Неиспользованные баллы останутся в аккаунте.</small></div>}<div className="signature-area"><label>ТВОЯ ПОДПИСЬ</label><canvas ref={signatureCanvasRef} className="signature-pad" width={640} height={180} onPointerDown={beginSignature} onPointerMove={moveSignature} onPointerUp={endSignature} onPointerCancel={endSignature} aria-label="Поле для рукописной подписи"/><div className="signature-actions"><button className="outline-btn" onClick={clearSignature}>Очистить</button><button className="primary-btn" disabled={!signatureDrawn} onClick={acceptCustomerContract}>Подписать договор <ArrowIcon /></button></div></div><p className="muted">Эта подпись фиксирует согласие с электронной редакцией договора. Для документов, где закон требует квалифицированную подпись, понадобится отдельный сертифицированный сервис.</p></>}</div></div>}
