@@ -55,6 +55,9 @@ async function getDb(): Promise<Database> {
       CREATE INDEX IF NOT EXISTS idx_push_subscriptions_customer ON push_subscriptions(customer_id);
       CREATE TABLE IF NOT EXISTS customer_notifications (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL, target_url TEXT NOT NULL DEFAULT '/', created_at TEXT NOT NULL, read_at TEXT);
       CREATE INDEX IF NOT EXISTS idx_customer_notifications_customer ON customer_notifications(customer_id,created_at DESC);
+      CREATE TABLE IF NOT EXISTS direct_messages (id TEXT PRIMARY KEY, sender_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, recipient_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT);
+      CREATE INDEX IF NOT EXISTS idx_direct_messages_pair ON direct_messages(sender_id,recipient_id,created_at);
+      CREATE TABLE IF NOT EXISTS owner_awards (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, award_id TEXT NOT NULL, title TEXT NOT NULL, rarity TEXT NOT NULL DEFAULT 'rare', points INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT 'trophy', granted_at TEXT NOT NULL, revoked_at TEXT);
       CREATE TABLE IF NOT EXISTS project_versions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, label TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_versions_order ON project_versions(order_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
@@ -70,6 +73,8 @@ async function getDb(): Promise<Database> {
     if (!contractColumns.some(c => c.name === 'signature_hash')) db.run('ALTER TABLE order_contracts ADD COLUMN signature_hash TEXT');
     const customerColumns = many<{ name: string }>(db, 'PRAGMA table_info(customers)');
     if (!customerColumns.some(c => c.name === 'avatar_path')) db.run('ALTER TABLE customers ADD COLUMN avatar_path TEXT');
+    if (!customerColumns.some(c => c.name === 'bio')) db.run("ALTER TABLE customers ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
+    if (!customerColumns.some(c => c.name === 'displayed_rewards')) db.run("ALTER TABLE customers ADD COLUMN displayed_rewards TEXT NOT NULL DEFAULT ''");
     const orderColumns = many<{ name: string }>(db, 'PRAGMA table_info(orders)');
     if (!orderColumns.some(c => c.name === 'gift_applied')) db.run('ALTER TABLE orders ADD COLUMN gift_applied INTEGER NOT NULL DEFAULT 0');
     if (!orderColumns.some(c => c.name === 'points_used')) db.run('ALTER TABLE orders ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0');
@@ -328,8 +333,8 @@ export async function changeCustomerPassword(customerId:string,currentPassword:s
     throw error;
   }
 }
-export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,`SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?`,[id]); }
-export async function updateCustomerProfile(id:string,name:string,avatarPath?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=? WHERE id=?',[name,avatarPath,id]);else db.run('UPDATE customers SET name=? WHERE id=?',[name,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
+export async function getCustomer(id: string) { const db=await getDb(); return one<any>(db,`SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl,COALESCE(bio,'') AS bio,COALESCE(displayed_rewards,'') AS displayedRewards FROM customers WHERE id=?`,[id]); }
+export async function updateCustomerProfile(id:string,name:string,avatarPath?:string,bio?:string,displayedRewards?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=?,bio=?,displayed_rewards=? WHERE id=?',[name,String(bio||'').slice(0,240),String(displayedRewards||'').slice(0,500),id]);else db.run('UPDATE customers SET name=?,bio=?,displayed_rewards=? WHERE id=?',[name,String(bio||'').slice(0,240),String(displayedRewards||'').slice(0,500),id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
 export async function getCustomerAvatar(id:string){const db=await getDb();return one<{avatarPath:string}>(db,'SELECT avatar_path AS avatarPath FROM customers WHERE id=?',[id]);}
 export async function listCustomers() { const db=await getDb(); return many<Customer>(db,'SELECT id,name,email,created_at AS createdAt FROM customers ORDER BY created_at DESC'); }
 export async function createCustomerSession(customerId: string) {
@@ -464,13 +469,14 @@ export async function acceptContract(orderId:string, customerId:string, versionH
 }
 
 const STREAM_ACHIEVEMENTS = [
-  { id:'stream_1', count:1, title:'Первый пошёл', description:'Первый трек уже в деле. Начало положено.' },
-  { id:'stream_5', count:5, title:'Уже знакомы', description:'Пять треков — это уже не случайность.' },
-  { id:'stream_10', count:10, title:'Свой человек', description:'Десять заходов. Ты знаешь дорогу.' },
-  { id:'stream_50', count:50, title:'Ты здесь прописался', description:'Пятьдесят треков. Можно выдавать ключи от студии.' },
-  { id:'stream_100', count:100, title:'Сотня треков', description:'Сто треков. Это уже музыкальная биография.' },
-  { id:'stream_500', count:500, title:'Машина', description:'Пятьсот. У тебя отдельная полка в очереди.' },
-  { id:'stream_1000', count:1000, title:'Что же дальше...?', description:'Ты прошёл игру. Или только начал?' }
+  { id:'stream_1', count:1, title:'Первый пошёл', description:'Первый трек уже в деле.', rarity:'common', icon:'disc' },
+  { id:'stream_5', count:5, title:'Уже знакомы', description:'Пять треков — это уже не случайность.', rarity:'common', icon:'mic' },
+  { id:'stream_10', count:10, title:'Свой человек', description:'Десять заходов. Ты знаешь дорогу.', rarity:'rare', icon:'headphones' },
+  { id:'stream_25', count:25, title:'Голос эфира', description:'Двадцать пять треков в активной ротации.', rarity:'rare', icon:'trophy' },
+  { id:'stream_50', count:50, title:'Ты здесь прописался', description:'Пятьдесят треков. Можно выдавать ключи от студии.', rarity:'epic', icon:'crown' },
+  { id:'stream_100', count:100, title:'Сотня треков', description:'Сто треков. Это уже музыкальная биография.', rarity:'epic', icon:'vinyl' },
+  { id:'stream_500', count:500, title:'Машина', description:'Пятьсот. У тебя отдельная полка в очереди.', rarity:'legendary', icon:'trophy' },
+  { id:'stream_1000', count:1000, title:'Что же дальше...?', description:'Ты прошёл игру. Или только начал?', rarity:'mythic', icon:'crown' }
 ];
 export async function getCustomerRewards(customerId:string) {
   const db=await getDb();
@@ -480,6 +486,7 @@ export async function getCustomerRewards(customerId:string) {
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
   const claimed=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
   const benefit=one<any>(db,"SELECT status,reservation_order_id AS reservationOrderId,created_at AS createdAt,used_at AS usedAt FROM customer_benefits WHERE customer_id=? AND benefit_type='first_distribution'",[customerId]);
+  const ownerAwards=many<any>(db,'SELECT id,award_id AS awardId,title,rarity,points,icon,granted_at AS grantedAt FROM owner_awards WHERE customer_id=? AND revoked_at IS NULL ORDER BY granted_at DESC',[customerId]);
   // LEGEND is deliberately purchase-only: only paid studio orders that reached the completed state count.
   const purchases=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM orders WHERE user_id=? AND service<>'Стрим-прослушка' AND payment_status='Оплачен' AND status='Завершён'",[customerId])?.count||0;
   const purchaseTiers=[
@@ -507,6 +514,7 @@ export async function getCustomerRewards(customerId:string) {
     purchaseProgress:nextPurchaseTier?Math.min(100,Math.round(purchases/nextPurchaseTier.count*100)):100,
     activityScore,activityTier,nextActivityTier,
     activityProgress:nextActivityTier?Math.min(100,Math.round(activityScore/nextActivityTier.count*100)):100,
+    ownerAwards,
     achievements:STREAM_ACHIEVEMENTS.map(a=>({...a,unlocked:submitted>=a.count,claimed:claimed.some(c=>c.id===a.id),points:a.count}))
   };
 }
@@ -759,6 +767,57 @@ export async function listPushSubscriptions(customerId?: string) {
 export async function countPushSubscriptions() {
   const db = await getDb();
   return one<{ count: number }>(db,'SELECT COUNT(*) AS count FROM push_subscriptions')?.count || 0;
+}
+export async function getPublicCustomerProfile(customerId:string) {
+  const db=await getDb();
+  const profile=one<any>(db,`SELECT c.id,c.name,c.created_at AS createdAt,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,COALESCE(c.bio,'') AS bio,COALESCE(c.displayed_rewards,'') AS displayedRewards FROM customers c WHERE c.id=?`,[customerId]);
+  if(!profile)return null;
+  const submitted=one<{count:number}>(db,'SELECT COUNT(*) AS count FROM stream_submissions WHERE customer_id=?',[customerId])?.count||0;
+  const ratings=one<{count:number}>(db,'SELECT COUNT(*) AS count FROM stream_track_ratings WHERE rater_id=?',[customerId])?.count||0;
+  const chatMessages=one<{count:number}>(db,'SELECT COUNT(*) AS count FROM stream_chat WHERE customer_id=?',[customerId])?.count||0;
+  const points=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
+  const online=Boolean(one<any>(db,'SELECT 1 AS ok FROM customer_presence WHERE customer_id=? AND last_seen>=?',[customerId,Date.now()-90_000]));
+  const rewards=many<any>(db,'SELECT award_id AS id,title,rarity,points,icon FROM owner_awards WHERE customer_id=? AND revoked_at IS NULL ORDER BY granted_at DESC',[customerId]);
+  const achieved=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
+  return {...profile,online,submitted,ratings,chatMessages,points,rewards,achieved};
+}
+export async function listDirectConversations(customerId:string, search='') {
+  const db=await getDb();
+  const rows=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
+    (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastBody,
+    (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastAt,
+    (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) AS unread
+    FROM customers c WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name`,[customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
+  return rows;
+}
+export async function listDirectMessages(customerId:string,otherId:string) {
+  const db=await getDb();
+  db.run('UPDATE direct_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',[new Date().toISOString(),otherId,customerId]);
+  persist(db);
+  return many<any>(db,`SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt,read_at AS readAt FROM direct_messages
+    WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY created_at ASC LIMIT 200`,
+    [customerId,otherId,otherId,customerId]);
+}
+export async function sendDirectMessage(senderId:string,recipientId:string,body:string) {
+  if(senderId===recipientId)return null;
+  const db=await getDb();
+  if(!one<any>(db,'SELECT id FROM customers WHERE id=?',[recipientId]))return null;
+  const id=crypto.randomUUID();const clean=body.trim().slice(0,2000);if(!clean)return null;
+  db.run('INSERT INTO direct_messages (id,sender_id,recipient_id,body,created_at) VALUES (?,?,?,?,?)',[id,senderId,recipientId,clean,new Date().toISOString()]);
+  persist(db);return listDirectMessages(senderId,recipientId);
+}
+export async function grantOwnerAward(customerId:string,input:{awardId:string;title:string;rarity:string;points:number;icon:string}) {
+  const db=await getDb();
+  if(!one<any>(db,'SELECT id FROM customers WHERE id=?',[customerId]))return false;
+  const rarity=['common','rare','epic','legendary','mythic'].includes(input.rarity)?input.rarity:'rare';
+  db.run('INSERT INTO owner_awards (id,customer_id,award_id,title,rarity,points,icon,granted_at) VALUES (?,?,?,?,?,?,?,?)',
+    [crypto.randomUUID(),customerId,String(input.awardId).slice(0,80),String(input.title).slice(0,80),rarity,Math.max(0,Math.min(1000,Math.floor(input.points))),String(input.icon).slice(0,30),new Date().toISOString()]);
+  persist(db);return true;
+}
+export async function revokeOwnerAward(customerId:string,awardId:string) {
+  const db=await getDb();
+  db.run("UPDATE owner_awards SET revoked_at=? WHERE customer_id=? AND (id=? OR award_id=?)",[new Date().toISOString(),customerId,awardId,awardId]);
+  const changed=db.getRowsModified();if(changed>0)persist(db);return changed>0;
 }
 export async function createCustomerNotifications(customerIds: string[], input: { title: string; body: string; url: string }) {
   if (!customerIds.length) return [];
