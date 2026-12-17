@@ -1653,3 +1653,135 @@ html,body{overflow-x:hidden}
  .account-back{display:none}
 }
 @media(prefers-reduced-motion:reduce){.account-vinyl{animation:none}}
+
+/* Reference-led ARTEMLINK STUDIO shell: consistent on every route, both themes */
+.studio-app{min-height:100vh;background:var(--page);color:var(--ink)}
+.studio-shell{width:100%;min-height:100vh;display:grid;grid-template-columns:188px minmax(0,1fr);align-items:stretch}
+.studio-sidebar{position:sticky;top:0;height:100vh;min-height:620px;display:flex;flex-direction:column;gap:0;padding:24px 13px 18px;background:var(--surface);border-right:1px solid var(--line-soft);z-index:40}
+.studio-sidebar-brand{height:58px;display:flex;align-items:center;gap:10px;padding:0 10px 19px;margin-bottom:20px;border-bottom:1px solid var(--line-soft);color:var(--ink);text-decoration:none;font-size:11px;font-weight:800;letter-spacing:.13em;line-height:1.15}
+.studio-sidebar-brand .brand-mark{width:31px;height:31px;flex:0 0 31px}
+.studio-sidebar-brand i{font-style:normal;font-weight:500;letter-spacing:.2em;color:var(--muted-ink)}
+.studio-sidebar-user{display:flex;align-items:center;gap:10px;padding:0 7px 20px;margin-bottom:12px;border-bottom:1px solid var(--line-soft);min-width:0}
+.studio-sidebar-user img,.studio-sidebar-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;background:var(--surface-soft);display:grid;place-items:center;color:var(--ink);font-size:15px}
+.studio-sidebar-user>div{display:grid;gap:4px;min-width:0}
+.studio-sidebar-user b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio-sidebar-user small{font-size:9px;color:var(--muted-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio-sidebar-login{margin:0 2px 18px;width:calc(100% - 4px);display:flex;align-items:center;justify-content:space-between;padding:12px 10px;background:var(--surface-soft);border:1px solid var(--line-soft);border-radius:9px;color:var(--ink);font-size:10px}
+.studio-sidebar-nav{display:grid;gap:5px}
+.studio-sidebar-nav button,.studio-sidebar-bottom>button{width:100%;min-height:38px;display:flex;align-items:center;gap:11px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink-soft);font:inherit;font-size:10px;text-align:left;transition:background .16s ease,color .16s ease}
+.studio-sidebar-nav button>span,.studio-sidebar-bottom>button>span{width:17px;flex:0 0 17px;text-align:center;color:var(--muted-ink);font-size:15px}
+.studio-sidebar-nav button:hover,.studio-sidebar-bottom>button:hover{background:var(--surface-soft);color:var(--ink)}
+.studio-sidebar-nav button.active{background:var(--surface-soft);color:var(--ink);font-weight:700}
+.studio-sidebar-nav button.active>span{color:var(--accent-blue)}
+.studio-sidebar-nav button>i{margin-left:auto;font-style:normal;font-size:9px;background:var(--accent-blue);color:#fff;border-radius:20px;padding:2px 6px}
+.studio-sidebar-bottom{display:grid;gap:4px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-soft)}
+.studio-sidebar-bottom label{display:grid;gap:6px;padding:8px 10px;color:var(--muted-ink);font-size:10px}
+.studio-sidebar-bottom label select{width:100%;padding:7px 8px;border:1px solid var(--line-soft);border-radius:7px;background:var(--surface-soft);color:var(--ink);font-size:10px}
+.studio-sidebar-bottom>button small{margin-left:auto;color:var(--muted-ink);font-size:9px}
+.studio-stage{min-width:0;width:100%;padding:0 clamp(18px,2.4vw,36px) 28px}
+.studio-stage>.topbar{position:relative;top:auto;width:100%;max-width:none;min-height:67px;margin:0 0 26px;padding:0 2px;background:transparent;border-bottom:1px solid var(--line-soft);box-shadow:none;backdrop-filter:none}
+.studio-stage>.topbar .brand{display:none}
+.studio-stage>.topbar nav{margin-right:auto;gap:clamp(14px,2vw,28px)}
+.studio-stage>.topbar nav a{font-size:10px;color:var(--muted-ink)}
+.studio-stage>.topbar nav a:hover{color:var(--ink)}
+.studio-stage>.topbar .top-actions{gap:9px}
+.studio-stage>.topbar .locale-switch select,.studio-stage>.topbar .country-btn,.studio-stage>.topbar .theme-header,.studio-stage>.topbar .account-link{border-radius:8px}
+.studio-mobile-menu{display:none}
+.studio-stage>footer{max-width:var(--page-width);margin:46px auto 0;padding:22px 0;border-top:1px solid var(--line-soft);color:var(--muted-ink)}
+.studio-stage>.hero,.studio-stage>.section,.studio-stage>.workspace,.studio-stage>.stream-page,.studio-stage>.distribution-page,.studio-stage>.owner-panel{width:100%;max-width:var(--page-width);margin-left:auto;margin-right:auto}
+.studio-stage>.hero{min-height:420px;padding:clamp(26px,4vw,54px);border:1px solid var(--line-soft);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-soft);overflow:hidden}
+.studio-stage>.hero .hero-copy{max-width:610px}
+.studio-stage>.hero h1{font-size:clamp(38px,5vw,62px);letter-spacing:-.06em;line-height:1.02}
+.studio-stage>.hero .lead{max-width:540px;font-size:13px;line-height:1.75;color:var(--muted-ink)}
+.studio-stage>.hero .hero-art{max-width:42%;border-radius:50%;overflow:visible}
+.studio-stage>.section{padding:clamp(24px,3vw,40px) 0}
+.studio-stage .section-head{margin-bottom:20px}
+.studio-stage .section-head h2,.studio-stage .workspace-title{letter-spacing:-.045em}
+.studio-stage .service-grid,.studio-stage .sample-grid,.studio-stage .steps{gap:12px}
+.studio-stage .service-card,.studio-stage .sample-card,.studio-stage .steps>div,.studio-stage .cta,.studio-stage .distribution-intro,.studio-stage .distribution-details,.studio-stage .now-playing,.studio-stage .stream-player-shell,.studio-stage .stream-chat-panel,.studio-stage .stream-community-panel,.studio-stage .distribution-form-section,.studio-stage .admin-card,.studio-stage .orders-panel,.studio-stage .customer-auth-card,.studio-stage .customer-profile-card,.studio-stage .rewards-panel,.studio-stage .customer-security-card,.studio-stage .direct-messenger{border:1px solid var(--line-soft);border-radius:13px;background:var(--surface);box-shadow:var(--shadow-soft)}
+.studio-stage .service-card,.studio-stage .sample-card,.studio-stage .steps>div{padding:20px}
+.studio-stage .workspace{padding:0 0 30px}
+.studio-stage .workspace-title{font-size:clamp(30px,4vw,46px);line-height:1.06}
+.studio-stage .distribution-page-lead{max-width:760px;color:var(--muted-ink);font-size:12px;line-height:1.8}
+.studio-stage .stream-live-grid{gap:16px}
+.studio-stage .stream-player-shell,.studio-stage .stream-chat-panel,.studio-stage .stream-community-panel,.studio-stage .now-playing,.studio-stage .distribution-form-section{padding:clamp(16px,2vw,24px)}
+.studio-stage .stream-form,.studio-stage .distribution-form{gap:14px}
+.studio-stage .stream-form-main,.studio-stage .distribution-form-section{background:var(--surface);border:1px solid var(--line-soft);border-radius:13px}
+.studio-stage .stream-vote-modal,.studio-stage .modal{border-radius:15px;border:1px solid var(--line-soft);background:var(--surface);color:var(--ink)}
+.studio-stage input:not([type=checkbox]):not([type=radio]):not([type=range]),.studio-stage select,.studio-stage textarea{border-radius:8px}
+.studio-stage .primary-btn,.studio-stage .outline-btn,.studio-stage .text-link{border-radius:8px}
+.studio-stage .account-workspace{max-width:var(--page-width);padding:0 0 24px}
+.studio-stage .account-layout{display:block}
+.studio-stage .account-sidebar{display:none}
+.studio-stage .account-main-content{width:100%;max-width:none}
+.studio-stage .account-mobile-menu{display:none!important}
+.studio-stage .account-overview{border-radius:15px;box-shadow:var(--shadow-soft);padding:clamp(20px,3vw,34px);background:var(--surface);border:1px solid var(--line-soft)}
+.studio-stage .account-overview-vinyl{right:1%;bottom:-13%;top:auto;transform:none;width:min(34%,300px);opacity:.42}
+.studio-stage .account-overview-rewards{border-radius:11px;background:var(--surface-soft);border-color:var(--line-soft)}
+.studio-stage .customer-profile-card,.studio-stage .rewards-panel,.studio-stage .customer-orders,.studio-stage .orders-panel,.studio-stage .customer-security-card,.studio-stage .direct-messenger{border:1px solid var(--line-soft);border-radius:13px;background:var(--surface);box-shadow:var(--shadow-soft)}
+.studio-stage .account-tabs{display:none!important}
+.studio-stage .customer-profile-card,.studio-stage .rewards-panel,.studio-stage .customer-orders{padding:clamp(16px,2.2vw,24px)}
+.studio-stage .notification-inbox{display:block!important}
+.studio-stage .customer-order,.studio-stage .reward-item{border-color:var(--line-soft)}
+.studio-stage .loyalty-card{border:1px solid var(--line-soft);border-radius:11px}
+.studio-stage .customer-auth-card{max-width:580px;padding:clamp(20px,3vw,34px)}
+.studio-stage .admin-panel,.studio-stage .owner-panel,.studio-stage .admin-section,.studio-stage .admin-card{border-radius:13px}
+.studio-stage .order-row,.studio-stage .admin-row,.studio-stage .admin-user-row{border-color:var(--line-soft)}
+.studio-stage .notice{border-radius:9px}
+.studio-stage .eyebrow{letter-spacing:.12em}
+.studio-stage .back{border-radius:7px}
+.studio-stage .notification-popover{right:clamp(16px,2.4vw,36px);top:76px;border:1px solid var(--line-soft);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-soft)}
+@media(max-width:900px){
+ .studio-shell{grid-template-columns:164px minmax(0,1fr)}
+ .studio-sidebar{padding:18px 10px}
+ .studio-stage{padding:0 18px 24px}
+ .studio-stage>.topbar nav{gap:12px}
+ .studio-stage>.topbar nav a{font-size:9px}
+ .studio-stage>.topbar .country-btn{display:none}
+}
+@media(max-width:680px){
+ .studio-shell{display:block}
+ .studio-sidebar{display:none;position:fixed;left:10px;top:10px;bottom:10px;width:min(290px,calc(100vw - 42px));height:auto;min-height:0;max-height:calc(100dvh - 20px);overflow-y:auto;border:1px solid var(--line-soft);border-radius:14px;box-shadow:0 22px 70px #0008}
+ .studio-sidebar.is-open{display:flex}
+ .studio-stage{padding:0 14px 22px}
+ .studio-mobile-menu{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 3px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;color:var(--ink);font-size:11px}
+ .studio-mobile-menu>span:first-child{font-size:19px}
+ .studio-mobile-menu b{font-size:10px;letter-spacing:.12em}
+ .mobile-menu-spacer{flex:1}
+ .studio-stage>.topbar{min-height:48px;margin:0 0 18px}
+ .studio-stage>.topbar nav{display:none}
+ .studio-stage>.topbar .top-actions{width:100%;justify-content:flex-end}
+ .studio-stage>.topbar .admin-link,.studio-stage>.topbar .country-btn{display:none}
+ .studio-stage>.topbar .account-link{padding:7px 9px}
+ .studio-stage>.hero{min-height:0;padding:22px 18px;border-radius:12px}
+ .studio-stage>.hero h1{font-size:clamp(34px,10vw,48px)}
+ .studio-stage>.hero .hero-art{position:relative;max-width:100%;width:100%;min-height:180px;margin:20px auto 0}
+ .studio-stage>.section{padding:28px 0}
+ .studio-stage .service-grid,.studio-stage .sample-grid,.studio-stage .steps{grid-template-columns:1fr}
+ .studio-stage .workspace{padding:0 0 20px}
+ .studio-stage .workspace-title{font-size:32px}
+ .studio-stage .stream-live-grid,.studio-stage .distribution-form{grid-template-columns:1fr}
+ .studio-stage .stream-player-frame{min-height:220px}
+ .studio-stage .account-overview{grid-template-columns:1fr;padding:18px;border-radius:12px}
+ .studio-stage .account-overview-vinyl{width:135px;right:-25px;bottom:22%;opacity:.18}
+ .studio-stage .account-overview-profile{gap:12px;margin:16px 0}
+ .studio-stage .account-overview-profile>img,.studio-stage .account-overview-profile>span{width:68px;height:68px;flex-basis:68px}
+ .studio-stage .account-overview-profile h1{font-size:28px}
+ .studio-stage .account-overview-stats{gap:0}
+ .studio-stage .account-overview-stats>div{padding:0 12px}
+ .studio-stage .account-overview-stats b{font-size:16px}
+ .studio-stage .account-overview-rewards{grid-template-columns:1fr;gap:12px;padding:14px}
+ .studio-stage .account-mini-achievements{grid-column:auto}
+ .studio-stage .customer-profile-card{grid-template-columns:1fr}
+ .studio-stage .customer-avatar{margin:0 auto}
+ .studio-stage .direct-messenger{grid-template-columns:1fr}
+ .studio-stage .direct-conversations{max-height:220px;overflow:auto}
+ .studio-stage .direct-thread{min-height:260px}
+ .studio-stage .customer-order-actions{flex-wrap:wrap}
+ .studio-stage .customer-order-actions button{flex:1 1 130px}
+ .studio-stage .orders-title{align-items:flex-start;gap:10px}
+ .studio-stage .customer-auth-card{padding:18px}
+ .studio-stage>footer{display:grid;gap:12px}
+ .studio-stage .modal{width:calc(100vw - 28px);max-height:calc(100dvh - 28px);overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){.studio-stage *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
