@@ -312,6 +312,22 @@ export async function authenticateCustomer(email: string, password: string) {
   if (!user || !verifyPassword(password,user.salt,user.passwordHash)) return null;
   return { id:user.id,name:user.name,email:user.email,createdAt:user.createdAt };
 }
+export async function changeCustomerPassword(customerId:string,currentPassword:string,newPassword:string) {
+  const db=await getDb();
+  const customer=one<{salt:string;passwordHash:string}>(db,'SELECT salt,password_hash AS passwordHash FROM customers WHERE id=?',[customerId]);
+  if(!customer||!verifyPassword(currentPassword,customer.salt,customer.passwordHash))return false;
+  const credentials=hashPassword(newPassword);
+  db.run('BEGIN TRANSACTION');
+  try {
+    db.run('UPDATE customers SET salt=?,password_hash=? WHERE id=?',[credentials.salt,credentials.passwordHash,customerId]);
+    db.run('DELETE FROM customer_sessions WHERE customer_id=?',[customerId]);
+    db.run('DELETE FROM customer_presence WHERE customer_id=?',[customerId]);
+    db.run('COMMIT');persist(db);return true;
+  } catch(error) {
+    try { db.run('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
 export async function getCustomer(id: string) { const db=await getDb(); return one<Customer>(db,`SELECT id,name,email,created_at AS createdAt,CASE WHEN avatar_path IS NOT NULL THEN '/api/customer/avatar/'||id ELSE NULL END AS avatarUrl FROM customers WHERE id=?`,[id]); }
 export async function updateCustomerProfile(id:string,name:string,avatarPath?:string){const db=await getDb();if(avatarPath)db.run('UPDATE customers SET name=?,avatar_path=? WHERE id=?',[name,avatarPath,id]);else db.run('UPDATE customers SET name=? WHERE id=?',[name,id]);const ok=db.getRowsModified()>0;if(ok)persist(db);return getCustomer(id);}
 export async function getCustomerAvatar(id:string){const db=await getDb();return one<{avatarPath:string}>(db,'SELECT avatar_path AS avatarPath FROM customers WHERE id=?',[id]);}
@@ -460,6 +476,7 @@ export async function getCustomerRewards(customerId:string) {
   const db=await getDb();
   const submitted=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_submissions WHERE customer_id=?",[customerId])?.count||0;
   const votes=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_track_ratings WHERE rater_id=?",[customerId])?.count||0;
+  const chatMessages=one<{count:number}>(db,"SELECT COUNT(*) AS count FROM stream_chat WHERE customer_id=?",[customerId])?.count||0;
   const balance=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
   const claimed=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
   const benefit=one<any>(db,"SELECT status,reservation_order_id AS reservationOrderId,created_at AS createdAt,used_at AS usedAt FROM customer_benefits WHERE customer_id=? AND benefit_type='first_distribution'",[customerId]);
@@ -474,7 +491,7 @@ export async function getCustomerRewards(customerId:string) {
   ];
   const purchaseTier=[...purchaseTiers].reverse().find(t=>purchases>=t.count)||purchaseTiers[0];
   const nextPurchaseTier=purchaseTiers.find(t=>t.count>purchases)||null;
-  const activityScore=submitted+votes;
+  const activityScore=submitted+votes+chatMessages;
   const activityTiers=[
     {id:'listener',name:'Слушатель',count:0},
     {id:'participant',name:'Участник',count:5},
@@ -485,7 +502,7 @@ export async function getCustomerRewards(customerId:string) {
   const activityTier=[...activityTiers].reverse().find(t=>activityScore>=t.count)||activityTiers[0];
   const nextActivityTier=activityTiers.find(t=>t.count>activityScore)||null;
   return {
-    balance,submitted,votes,benefit,purchases,
+    balance,submitted,votes,chatMessages,benefit,purchases,
     purchaseTier,nextPurchaseTier,
     purchaseProgress:nextPurchaseTier?Math.min(100,Math.round(purchases/nextPurchaseTier.count*100)):100,
     activityScore,activityTier,nextActivityTier,
@@ -507,16 +524,25 @@ export async function claimCustomerAchievement(customerId:string, achievementId:
 }
 export async function getCommunityLeaderboard() {
   const db=await getDb();
-  return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
+  const rows=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
     (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id) AS submitted,
     (SELECT ROUND(AVG(s.owner_score),1) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostScore,
     (SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL) AS hostRatings,
     (SELECT ROUND(AVG(r.score),1) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id) AS communityScore,
     (SELECT COUNT(*) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id) AS communityRatings,
+    (SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings,
+    (SELECT COUNT(*) FROM stream_chat m WHERE m.customer_id=c.id) AS chatMessages,
     (SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points
     FROM customers c WHERE EXISTS (SELECT 1 FROM stream_submissions s WHERE s.customer_id=c.id)
     ORDER BY COALESCE((SELECT AVG(s.owner_score) FROM stream_submissions s WHERE s.customer_id=c.id AND s.owner_score IS NOT NULL),0) DESC,
     COALESCE((SELECT AVG(r.score) FROM stream_track_ratings r JOIN stream_submissions s ON s.id=r.submission_id WHERE s.customer_id=c.id),0) DESC, submitted DESC LIMIT 50`);
+  return rows.map(addCommunityTier);
+}
+function addCommunityTier(person:any) {
+  const activity=(Number(person.submitted)||0)+(Number(person.ratings)||0)+(Number(person.chatMessages)||0);
+  const tiers=[{count:60,name:'Голос эфира'},{count:30,name:'Опора комьюнити'},{count:15,name:'Завсегдатай'},{count:5,name:'Участник'},{count:0,name:'Слушатель'}];
+  const tier=tiers.find(item=>activity>=item.count)||tiers[tiers.length-1];
+  return {...person,activityScore:activity,activityTier:tier.name};
 }
 export async function rateCommunityMember(raterId:string,targetId:string,score:number) {
   if(raterId===targetId || !Number.isInteger(score) || score<1 || score>5)return false;
@@ -588,14 +614,14 @@ export async function rateStreamTrack(submissionId:string,raterId:string,score:n
 }
 export async function getStreamLeaderboard(mode:'artists'|'listeners'='artists') {
   const db=await getDb();
-  if(mode==='listeners')return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,(SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings FROM customers c WHERE EXISTS(SELECT 1 FROM stream_track_ratings r WHERE r.rater_id=c.id) ORDER BY points DESC,ratings DESC LIMIT 50`);
+  if(mode==='listeners')return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,(SELECT COALESCE(SUM(delta),0) FROM points_ledger p WHERE p.customer_id=c.id) AS points,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings,(SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id) AS submitted,(SELECT COUNT(*) FROM stream_chat m WHERE m.customer_id=c.id) AS chatMessages FROM customers c WHERE EXISTS(SELECT 1 FROM stream_track_ratings r WHERE r.rater_id=c.id) ORDER BY points DESC,ratings DESC LIMIT 50`).map(addCommunityTier);
   return getCommunityLeaderboard();
 }
 export async function addStreamChatMessage(customerId:string,body:string) {
   const db=await getDb();const id=crypto.randomUUID();const createdAt=new Date().toISOString();db.run('INSERT INTO stream_chat (id,customer_id,body,created_at) VALUES (?,?,?,?)',[id,customerId,body.slice(0,500),createdAt]);persist(db);return {id,customerId,body:body.slice(0,500),createdAt};
 }
 export async function listStreamChatMessages(after='') {
-  const db=await getDb();return many<any>(db,`SELECT m.id,m.customer_id AS customerId,c.name,m.body,m.created_at AS createdAt FROM stream_chat m JOIN customers c ON c.id=m.customer_id ${after?'WHERE m.created_at>?':''} ORDER BY m.created_at DESC LIMIT 100`,after?[after]:[]).reverse();
+  const db=await getDb();return many<any>(db,`SELECT m.id,m.customer_id AS customerId,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,m.body,m.created_at AS createdAt,(SELECT COUNT(*) FROM stream_submissions s WHERE s.customer_id=c.id) AS submitted,(SELECT COUNT(*) FROM stream_track_ratings r WHERE r.rater_id=c.id) AS ratings,(SELECT COUNT(*) FROM stream_chat own WHERE own.customer_id=c.id) AS chatMessages FROM stream_chat m JOIN customers c ON c.id=m.customer_id ${after?'WHERE m.created_at>?':''} ORDER BY m.created_at DESC LIMIT 100`,after?[after]:[]).reverse().map(addCommunityTier);
 }
 
 
