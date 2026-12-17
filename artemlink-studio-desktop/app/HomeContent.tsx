@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState, useRef, type PointerEvent } from "react";
 
+const TWITCH_CHANNEL = "artemlink0v";
+const TWITCH_URL = `https://www.twitch.tv/${TWITCH_CHANNEL}`;
+
 type Country = "Беларусь" | "Россия" | "Украина" | "Казахстан" | "Другая страна";
 type Sample = { id: string; title: string; artist: string; genre: string; description?: string; hasOriginal?: boolean; hasMixed?: boolean; active?: number };
 type ChatMessage = {id:string;senderRole:string;senderName:string;body:string;createdAt:string};
@@ -739,7 +742,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             <a className="cta-text-link" href="/stream">Попасть на прослушку</a>
           </div>
         </section>
-        {socialLinks.some(link=>link.platform.toLowerCase().includes('twitch'))&&<section className="home-live-section section"><div className="section-head"><div><div className="eyebrow">ARTEMLINK / LIVE</div><h2>Сейчас в эфире.</h2></div><span className="live-indicator"><i className="live-dot"/> ПРЯМОЙ ЭФИР</span></div><div className="home-live-player"><iframe src={`https://player.twitch.tv/?channel=${(socialLinks.find(link=>link.platform.toLowerCase().includes('twitch'))?.url.match(/twitch\.tv\/([^/?#]+)/i)||[])[1]||''}&parent=${embedParent}&muted=true`} allowFullScreen title="ARTEMLINK live Twitch"/></div><a className="home-live-float" href="/stream">Отправить трек на прослушку <ArrowIcon/></a></section>}
+        <section className="home-live-section section"><div className="section-head"><div><div className="eyebrow">ARTEMLINK / LIVE</div><h2>Сейчас в эфире.</h2></div><span className="live-indicator"><i className="live-dot"/> TWITCH LIVE</span></div><div className="home-live-player"><iframe src={`https://player.twitch.tv/?channel=${TWITCH_CHANNEL}&parent=${encodeURIComponent(embedParent)}&muted=true`} allowFullScreen title="ARTEMLINK live Twitch"/></div><a className="home-live-float" href="/stream">Отправить трек на прослушку <ArrowIcon/></a></section>
         <section className="home-rating-section section"><div className="section-head"><div><div className="eyebrow">LIVE COMMUNITY</div><h2>Артисты и слушатели.</h2></div><div className="home-rating-actions"><div className="stream-rating-tabs"><button className={streamLeaderboardMode==='artists'?'active':''} onClick={()=>setStreamLeaderboardMode('artists')}>Артисты</button><button className={streamLeaderboardMode==='listeners'?'active':''} onClick={()=>setStreamLeaderboardMode('listeners')}>Слушатели</button></div><a className="text-link" href="/stream">Весь рейтинг <ArrowIcon/></a></div></div><div className="home-rating-grid">{communityLeaderboard.slice(0,4).map((person:any,i:number)=><article key={person.id}><span>{String(i+1).padStart(2,'0')}</span>{person.avatarUrl&&<img className="community-avatar" src={person.avatarUrl} alt=""/>}<b>{person.name}</b><small>{streamLeaderboardMode==='artists'?person.submitted+' треков · ARTEMLINK '+(person.hostScore??'—')+'/10 · зрители '+(person.communityScore??'—')+'/5':(person.points||0)+' SP · '+(person.ratings||0)+' оценок'}</small></article>)}</div></section>
       </>}
 
@@ -749,9 +752,9 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           <div className="stream-main-column">
             <div className="stream-live-links">
               {socialLinks.filter(link=>link.platform.toLowerCase().includes('tiktok')).map(link=><a key={link.id} className="stream-platform tiktok" href={link.url} target="_blank" rel="noreferrer"><span className="platform-mark">♪</span> TikTok ↗</a>)}
-              {socialLinks.filter(link=>link.platform.toLowerCase().includes('twitch')).map(link=><a key={link.id} className="stream-platform twitch" href={link.url} target="_blank" rel="noreferrer"><span className="platform-mark">▣</span> Twitch ↗</a>)}
+              <a className="stream-platform twitch" href={TWITCH_URL} target="_blank" rel="noreferrer"><span className="platform-mark">▣</span> Twitch ↗</a>
             </div>
-            <div className="stream-player-shell"><div className="stream-player-head"><span>ARTEMLINK / LIVE</span><b><i className="live-dot"/> ПРЯМОЙ ЭФИР</b></div><div className="stream-player-frame">{socialLinks.some(link=>link.platform.toLowerCase().includes('twitch'))?<iframe src={`https://player.twitch.tv/?channel=${(socialLinks.find(link=>link.platform.toLowerCase().includes('twitch'))?.url.match(/twitch\.tv\/([^/?#]+)/i)||[])[1]||''}&parent=${embedParent}&muted=true`} allowFullScreen title="Трансляция ARTEMLINK на Twitch"/>:<div className="stream-player-empty"><b>Ожидаем эфир.</b><p>Добавь ссылку на Twitch в настройках социальных сетей.</p></div>}</div></div>
+            <div className="stream-player-shell"><div className="stream-player-head"><span>ARTEMLINK / LIVE</span><b><i className="live-dot"/> ПРЯМОЙ ЭФИР</b></div><div className="stream-player-frame"><iframe src={`https://player.twitch.tv/?channel=${TWITCH_CHANNEL}&parent=${encodeURIComponent(embedParent)}&muted=true`} allowFullScreen title="Трансляция ARTEMLINK на Twitch"/></div></div>
             <button className="stream-jump-button" onClick={()=>document.getElementById('stream-form')?.scrollIntoView({behavior:'smooth',block:'start'})}>Отправить трек на прослушку <ArrowIcon direction="down"/></button>
           </div>
           <aside className="stream-community-panel">
