@@ -1,7 +1,8 @@
  "use client";
 
-import { useEffect, useMemo, useState, useRef, type PointerEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type PointerEvent, type ReactNode } from "react";
 import { LOCALE_LABELS, translations, type Locale } from "../lib/i18n";
+import LocalizedCopy from "./LocalizedCopy";
 
 const TWITCH_CHANNEL = "artemlink0v";
 const TWITCH_URL = `https://www.twitch.tv/${TWITCH_CHANNEL}`;
@@ -17,7 +18,6 @@ type Sample = { id: string; title: string; artist: string; genre: string; descri
 type ChatMessage = {id:string;senderRole:string;senderName:string;body:string;createdAt:string};
 type StudioOrder = {id:string;name:string;email:string;country:string;service:string;track:string;brief:string;status:string;createdAt:string;paymentStatus?:string;price?:string;dueDate?:string;archivedAt?:string|null;giftApplied?:number|boolean;pointsUsed?:number;hostScore?:number|null;hostComment?:string|null;files?:Array<{id:string;originalName:string;size:number;mimeType:string;createdAt?:string}>;versions?:Array<{id:string;label:string;originalName:string;size:number;mimeType:string;createdAt:string}>};
 
-
 function ArrowIcon({direction="up-right"}:{direction?:"up-right"|"down"|"left"}) {
   const paths = {
     "up-right": "M7 17 17 7M7 7h10v10",
@@ -31,6 +31,45 @@ function UserIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-h
 function SupportIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 3V5Z"/><path d="m5 7 7 6 7-6"/></svg>; }
 function CloseIcon() { return <svg className="ui-icon close-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>; }
 function ChevronDownIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>; }
+
+type AppIconName = "home" | "orders" | "distribution" | "headphones" | "trophy" | "bell" | "support" | "shield" | "settings" | "palette" | "globe" | "logout" | "menu" | "close" | "music" | "crown" | "disc" | "mic" | "heart" | "chevron";
+const ACCOUNT_NAV_GROUPS = [
+  [{key:"myProfile",target:"profile",icon:"home"},{key:"myOrders",target:"orders",icon:"orders"},{key:"distributionNav",target:"distribution",icon:"distribution"},{key:"streamListening",target:"stream",icon:"headphones"},{key:"awards",target:"awards",icon:"trophy"}],
+  [{key:"notifications",target:"notifications",icon:"bell"},{key:"support",target:"support",icon:"support"},{key:"privacyData",target:"privacy",icon:"shield"}],
+  [{key:"settings",target:"settings",icon:"settings"},{key:"appearance",target:"appearance",icon:"palette"},{key:"language",target:"language",icon:"globe"}]
+] as const satisfies ReadonlyArray<ReadonlyArray<{key:string;target:string;icon:AppIconName}>>;
+function AppIcon({name}:{name:AppIconName}) {
+  const paths:Record<AppIconName,ReactNode> = {
+    home:<><path d="m3 10 9-7 9 7"/><path d="M5 9v11h5v-6h4v6h5V9"/></>,
+    orders:<><path d="M7 4h10a2 2 0 0 1 2 2v15H5V6a2 2 0 0 1 2-2Z"/><path d="M9 3v4m6-4v4M8 11h8m-8 4h6"/></>,
+    distribution:<><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 7 9 5 9-5M3 7v10l9 5 9-5V7m-9 5v10"/></>,
+    headphones:<><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><path d="M4 13h3v7H6a2 2 0 0 1-2-2v-5Zm16 0h-3v7h1a2 2 0 0 0 2-2v-5Z"/></>,
+    trophy:<><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v5m-4 2h8m-7-2h6"/></>,
+    bell:<><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
+    support:<><path d="M4 5h16v12H9l-5 3V5Z"/><path d="M9 10h6m-6 4h4"/></>,
+    shield:<><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+    settings:<><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" transform="translate(-1 -2) scale(1.08)"/></>,
+    palette:<><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7.5" r=".8"/><circle cx="15" cy="8" r=".8"/></>,
+    globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></>,
+    logout:<><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
+    menu:<><path d="M4 6h16M4 12h16M4 18h16"/></>,
+    close:<><path d="m6 6 12 12M18 6 6 18"/></>,
+    music:<><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
+    crown:<><path d="m3 8 5 4 4-7 4 7 5-4-2 12H5L3 8Z"/><circle cx="3" cy="7" r="1"/><circle cx="12" cy="4" r="1"/><circle cx="21" cy="7" r="1"/></>,
+    disc:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></>,
+    mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
+    heart:<><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/></>,
+    chevron:<path d="m9 18 6-6-6-6"/>
+  };
+  return <svg className="app-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths[name]}</svg>;
+}
+function rewardIconName(icon:string):AppIconName {
+  if(icon==="crown")return "crown";
+  if(icon==="disc"||icon==="vinyl")return "disc";
+  if(icon==="headphones")return "headphones";
+  if(icon==="mic")return "mic";
+  return "trophy";
+}
 
 function ServiceGlyph({kind}:{kind:"mix"|"master"|"release"}) {
   if(kind==="mix") return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24h4l3-10 5 20 5-27 5 34 5-23 4 13 3-7h4"/></svg>;
@@ -64,7 +103,7 @@ function StreamBrief({brief}:{brief:string}) {
 
 export default function HomeContent({initialSection='home'}:{initialSection?:'home'|'stream'}) {
   const [locale,setLocale]=useState<Locale>("ru");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [country, setCountry] = useState<Country>("Беларусь");
   const [countryOpen, setCountryOpen] = useState(false);
   const [section, setSection] = useState<"home" | "client" | "owner" | "distribution" | "stream">(initialSection);
@@ -108,6 +147,12 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   const [customerBusy, setCustomerBusy] = useState(false);
   const [customerOrders, setCustomerOrders] = useState<any[]>([]);
   const [customerRewards, setCustomerRewards] = useState<any>(null);
+  const [customerDashboardBusy, setCustomerDashboardBusy] = useState(false);
+  const [customerDashboardError, setCustomerDashboardError] = useState("");
+  const [clientMenuOpen, setClientMenuOpen] = useState(false);
+  const [notificationsExpanded, setNotificationsExpanded] = useState(false);
+  const [activeAccountTarget, setActiveAccountTarget] = useState("profile");
+  const [activityExpanded, setActivityExpanded] = useState(false);
   const [communityLeaderboard, setCommunityLeaderboard] = useState<any[]>([]);
   const [streamSubmissions,setStreamSubmissions]=useState<any[]>([]);
   const [customerStreamSubmissions,setCustomerStreamSubmissions]=useState<any[]>([]);
@@ -233,7 +278,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("artemlink-theme");
-    const initialTheme = savedTheme === "dark" ? "dark" : "light";
+    const initialTheme = savedTheme === "light" ? "light" : "dark";
     setTheme(initialTheme);
     document.documentElement.dataset.theme = initialTheme;
   }, []);
@@ -514,7 +559,55 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     }catch(error){setCustomerSecurityMessage(error instanceof Error?error.message:'Ошибка смены пароля.');}
     finally{setCustomerSecurityBusy(false);}
   }
-  async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setCustomerNotifications([]);setOrderChatId("");setOrderMessages([]);}
+  async function customerLogout(){await fetch("/api/customer/logout",{method:"POST"});setCustomer(null);setCustomerOrders([]);setCustomerNotifications([]);setOrderChatId("");setOrderMessages([]);setClientMenuOpen(false);}
+  async function loadClientDashboard() {
+    if (!customer) return;
+    setCustomerDashboardBusy(true);
+    setCustomerDashboardError("");
+    try {
+      const responses = await Promise.all([
+        fetch("/api/customer/orders", { cache: "no-store" }),
+        fetch("/api/customer/stream", { cache: "no-store" }),
+        fetch("/api/customer/rewards", { cache: "no-store" }),
+        fetch("/api/customer/notifications", { cache: "no-store" })
+      ]);
+      if (responses.some(response => !response.ok)) throw new Error(t("dashboardLoadError"));
+      const [ordersData, streamData, rewardsData, notificationsData] = await Promise.all(responses.map(response => response.json()));
+      setCustomerOrders(ordersData.orders || []);
+      setCustomerStreamSubmissions(streamData.submissions || []);
+      setCustomerRewards(rewardsData);
+      setCustomerNotifications(notificationsData.notifications || []);
+    } catch (error) {
+      setCustomerDashboardError(error instanceof Error ? error.message : t("dashboardLoadError"));
+    } finally {
+      setCustomerDashboardBusy(false);
+    }
+  }
+  function navigateAccount(target:string) {
+    setClientMenuOpen(false);
+    setActiveAccountTarget(target);
+    if (target === "distribution") { setSection("distribution"); return; }
+    if (target === "stream") { setSection("stream"); return; }
+    if (target === "support") { setSupportOpen(true); return; }
+    if (target === "appearance") { setTheme(current => current === "dark" ? "light" : "dark"); return; }
+    if (target === "language") { document.getElementById("locale-select")?.focus(); return; }
+    if (target === "logout") { void customerLogout(); return; }
+    if (target === "privacy" || target === "settings") {
+      setAccountTab("security");
+      window.setTimeout(() => document.getElementById("customer-security-card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+      return;
+    }
+    if (target === "notifications") {
+      setNotificationsExpanded(true);
+      void loadCustomerNotifications();
+      window.setTimeout(() => document.getElementById("customer-notifications")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+      return;
+    }
+    if(target==="profile"||target==="awards")setAccountTab("profile");
+    const destinations:Record<string,string> = { profile:"account-dashboard", orders:"customer-orders", awards:"customer-rewards-details" };
+    const destination = destinations[target];
+    if (destination) window.setTimeout(()=>document.getElementById(destination)?.scrollIntoView({ behavior: "smooth", block: "start" }),0);
+  }
   async function loadCustomerOrders(){const r=await fetch("/api/customer/orders");if(r.ok){const d=await r.json();setCustomerOrders(d.orders||[]);}}
   async function loadCustomerRewards(){const r=await fetch("/api/customer/rewards",{cache:"no-store"});if(r.ok)setCustomerRewards(await r.json());}
   async function claimAchievement(achievementId:string){const r=await fetch("/api/customer/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({achievementId})});const d=await r.json();if(!r.ok){setNotice(d.error||"Не удалось забрать награду.");return;}setCustomerRewards(d.rewards);setNotice("Награда получена: +"+d.points+" SP.");}
@@ -643,7 +736,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     const timer = window.setInterval(() => { void loadOnlineCustomers(); }, 15000);
     return () => window.clearInterval(timer);
   }, [section, ownerAuthenticated]);
-  useEffect(() => { if(section === 'client' && customer) { loadCustomerOrders(); loadCustomerStreamSubmissions(); loadCustomerRewards(); } }, [section,customer]);
+  useEffect(() => { if(section === 'client' && customer) void loadClientDashboard(); }, [section,customer]);
   useEffect(() => { if(section === 'home') void loadStreamLeaderboard(); },[section,streamLeaderboardMode]);
   useEffect(() => { if(section !== 'stream') return;const source=new EventSource('/api/stream/events?mode='+streamLeaderboardMode);source.onmessage=(event)=>{try{const data=JSON.parse(event.data);const q=data.queue||[];setStreamQueue(q);setCommunityLeaderboard(data.leaderboard||[]);setStreamChatMessages(data.chat||[]);if(customer&&!streamVoteTrack){const pending=q.find((x:any)=>x.hostScore!==null&&x.hostScore!==undefined&&x.myScore==null&&x.customerId!==customer.id&&!dismissedStreamVotes.includes(x.id)&&['В эфире','Прослушан'].includes(x.status));if(pending){setStreamVoteTrack(pending);setStreamVoteScore(5);}}}catch{}};return()=>source.close(); }, [section,customer?.id,streamLeaderboardMode,dismissedStreamVotes,streamVoteTrack?.id]);
   useEffect(() => {
@@ -710,6 +803,16 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   }, [section, selectedSupportThread]);
 
   const currency = useMemo(() => country === "Беларусь" ? "BYN" : country === "Россия" ? "RUB" : country === "Украина" ? "UAH" : country === "Казахстан" ? "KZT" : "валюта по согласованию", [country]);
+  const dashboardActivity = useMemo(() => [
+    ...customerOrders.map((order:any)=>({id:`order-${order.id}`,kind:"order",title:order.track,detail:order.service,date:order.createdAt})),
+    ...customerStreamSubmissions.map((submission:any)=>({id:`stream-${submission.id}`,kind:"stream",title:submission.title,detail:submission.artist,date:submission.createdAt})),
+    ...(customerRewards?.ownerAwards||[]).map((award:any)=>({id:`award-${award.id}`,kind:"award",title:award.title,detail:award.rarity,date:award.grantedAt})),
+    ...customerNotifications.map((notification:any)=>({id:`notification-${notification.id}`,kind:"notification",title:notification.title,detail:notification.body,date:notification.createdAt}))
+  ].filter((item:any)=>item.date).sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime()),[customerOrders,customerStreamSubmissions,customerRewards,customerNotifications]);
+  const dashboardAwards = useMemo(() => [
+    ...(customerRewards?.ownerAwards||[]).map((award:any)=>({...award,source:"owner"})),
+    ...(customerRewards?.achievements||[]).filter((award:any)=>award.claimed).map((award:any)=>({...award,source:"achievement"}))
+  ],[customerRewards]);
 
   async function createDistributionRequest() {
     if (!customer) { setCustomerError("Заявка уже заполнена. Войди или создай аккаунт — после этого вернём тебя к форме отправки."); setReturnToDistribution(true); setSection("client"); return; }
@@ -801,26 +904,29 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   }, [section, serviceTab, samples.length]);
 
   return (
+    <LocalizedCopy locale={locale}>
     <main>
-      <header className="topbar">
+      <header className={`topbar ${section === "client" ? "account-topbar" : ""}`}>
+        {section === "client" && customer && <button className="account-menu-toggle" type="button" aria-label={clientMenuOpen ? t("closeMenu") : t("openMenu")} aria-expanded={clientMenuOpen} onClick={() => setClientMenuOpen(open => !open)}><AppIcon name={clientMenuOpen ? "close" : "menu"} /></button>}
         <a className="brand" href="#" onClick={() => setSection("home")}><span className="brand-mark">A.</span><span>ARTEMLINK <i>STUDIO</i></span></a>
-        <nav aria-label="Основная навигация">
+        {section !== "client" && <nav aria-label="Основная навигация">
           <a href="#services">Услуги</a>
           <a href="#portfolio">Портфолио</a>
           <a href="#process">Как работаем</a>
           <a className="nav-stream-link" href="/stream">Попасть на прослушку</a>
-        </nav>
+        </nav>}
         <div className="top-actions">
-          <label className="locale-switch" aria-label="Language">
-            <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}>
+          <label className="locale-switch" aria-label={t("language")}>
+            <AppIcon name="globe" />
+            <select id="locale-select" value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label={t("language")}>
               {(Object.keys(LOCALE_LABELS) as Locale[]).map(code=><option value={code} key={code}>{LOCALE_LABELS[code]}</option>)}
             </select>
           </label>
-          <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)} aria-expanded={countryOpen}>{country}<ChevronDownIcon /></button>
+          {section !== "client" && <button className="country-btn" onClick={() => setCountryOpen(!countryOpen)} aria-expanded={countryOpen}>{country}<ChevronDownIcon /></button>}
           {isDesktopApp && <button className="admin-link" onClick={() => { if (section === "owner") { setOwnerPreview(true); setSection("home"); } else { setOwnerPreview(false); setSection("owner"); } }}>{section === "owner" ? "Предпросмотр" : "Управление"}</button>}
-          <button className="theme-footer theme-header" type="button" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'} aria-pressed={theme === 'dark'}>{theme === 'light' ? '☾' : '☀'}</button>
-          {customer&&<button className="notification-bell" type="button" aria-label={t('notifications')} aria-expanded={notificationOpen} onClick={()=>{setNotificationOpen(v=>!v);void loadCustomerNotifications();}}>●{customerNotifications.filter(item=>!item.readAt).length>0&&<span>{customerNotifications.filter(item=>!item.readAt).length}</span>}</button>}
-          <button className="account-link" onClick={() => setSection('client')}><UserIcon /><span>Кабинет</span></button>
+          <button className="theme-footer theme-header" type="button" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? t("themeDark") : t("themeLight")} aria-pressed={theme === 'dark'}><AppIcon name="palette" /></button>
+          {customer&&<button className="notification-bell" type="button" aria-label={t('notifications')} aria-expanded={notificationOpen} onClick={()=>{setNotificationOpen(v=>!v);void loadCustomerNotifications();}}><AppIcon name="bell"/>{customerNotifications.filter(item=>!item.readAt).length>0&&<span>{customerNotifications.filter(item=>!item.readAt).length}</span>}</button>}
+          {section !== "client" && <button className="account-link" onClick={() => setSection('client')}><UserIcon /><span>{t("account")}</span></button>}
         </div>
       </header>
 
@@ -832,7 +938,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
       {notificationOpen&&customer&&<aside className="notification-popover">
         <div className="notification-popover-head"><b>{t('notifications')}</b><button onClick={()=>setNotificationOpen(false)} aria-label="Close">×</button></div>
         {customerNotifications.length===0?<p className="muted">Новых уведомлений нет.</p>:customerNotifications.slice(0,6).map(item=><button className={`notification-popover-item ${item.readAt?'read':'unread'}`} key={item.id} onClick={()=>{markNotificationRead(item.id);if(item.url)setSection('client');}}><b>{item.title}</b><span>{item.body}</span></button>)}
-        <button className="notification-popover-all" onClick={()=>{setNotificationOpen(false);setAccountTab('profile');setSection('client');}}>Все уведомления</button>
+        <button className="notification-popover-all" onClick={()=>{setNotificationOpen(false);setNotificationsExpanded(true);setSection('client');window.setTimeout(()=>document.getElementById('customer-notifications')?.scrollIntoView({behavior:'smooth',block:'start'}),0);}}>Все уведомления</button>
       </aside>}
 
       {section === "home" && <>
@@ -955,9 +1061,59 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           </div>
         </div>
       </section>}
-      {section === "client" && <section className="workspace">
+      {section === "client" && <section className={`workspace ${customer ? "account-workspace" : ""}`}>
         <button className="back" onClick={() => {setSection("home");setNotice("");}}><ArrowIcon direction="left" /> На главную</button>
-        <div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">{customer?`Привет, ${customer.name.trim().split(/\s+/)[0]}!`:"Личный кабинет"}</h1>{customer&&<p className="distribution-page-lead">Твои проекты, уведомления и участие в сообществе — в одном месте.</p>}
+        {!customer&&<><div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">Личный кабинет</h1></>}
+        {customer&&<>
+          {clientMenuOpen&&<button className="account-menu-backdrop" type="button" aria-label={t("closeMenu")} onClick={()=>setClientMenuOpen(false)}/>}
+          <aside className={`account-sidebar ${clientMenuOpen?"is-open":""}`} aria-label={t("accountHome")}>
+            <div className="account-sidebar-title"><span>ARTEMLINK</span><small>STUDIO</small></div>
+            <nav>{ACCOUNT_NAV_GROUPS.map((group,index)=><div className="account-nav-group" key={index}>{group.map(item=><button type="button" key={item.target} className={activeAccountTarget===item.target?"active":""} onClick={()=>navigateAccount(item.target)}><AppIcon name={item.icon}/><span>{t(item.key)}</span>{item.target==="notifications"&&customerNotifications.filter((notification:any)=>!notification.readAt).length>0&&<i>{customerNotifications.filter((notification:any)=>!notification.readAt).length}</i>}</button>)}</div>)}</nav>
+            <button type="button" className="account-signout" onClick={()=>navigateAccount("logout")}><AppIcon name="logout"/><span>{t("signOut")}</span></button>
+          </aside>
+          <nav className="account-bottom-nav" aria-label={t("accountHome")}>
+            {[{target:"profile",icon:"home",key:"myProfile"},{target:"orders",icon:"orders",key:"myOrders"},{target:"stream",icon:"headphones",key:"streamListening"},{target:"awards",icon:"trophy",key:"awards"},{target:"settings",icon:"settings",key:"settings"}].map(item=><button type="button" key={item.target} aria-label={t(item.key)} className={activeAccountTarget===item.target?"active":""} onClick={()=>navigateAccount(item.target)}><AppIcon name={item.icon as AppIconName}/><span>{t(item.key)}</span></button>)}
+          </nav>
+          <section className="account-dashboard" id="account-dashboard" aria-labelledby="account-dashboard-title">
+            <div className="account-profile-hero">
+              <div className="account-profile-identity">
+                <div className="account-avatar">{customer.avatarUrl?<img src={customer.avatarUrl} alt=""/>:<span>{customer.name.trim().slice(0,1).toUpperCase()}</span>}</div>
+                <div className="account-profile-copy"><span className="account-kicker">{t("myProfile")}</span><h2 id="account-dashboard-title">{customer.name}</h2><p>{customer.email}</p><p className="account-profile-bio">{customer.bio?.trim()||t("noDescription")}</p></div>
+              </div>
+              <div className="account-stat-grid">
+                <div><strong>{customerDashboardBusy?"…":customerOrders.length}</strong><span>{t("orderCount")}</span></div>
+                <div><strong>{customerDashboardBusy?"…":`${customerRewards?.balance??0} SP`}</strong><span>{t("pointsBalance")}</span></div>
+                <div><strong>{customerDashboardBusy?"…":dashboardAwards.length}</strong><span>{t("achievementsCount")}</span></div>
+              </div>
+              <div className="account-vinyl" aria-hidden="true"><div/></div>
+              <button type="button" className="account-edit-profile" onClick={()=>{setAccountTab("profile");document.getElementById("customer-profile-editor")?.scrollIntoView({behavior:"smooth",block:"start"});}}>{t("profile")} <AppIcon name="chevron"/></button>
+            </div>
+            {customerDashboardError&&<div className="account-load-error" role="alert"><span>{customerDashboardError}</span><button type="button" onClick={()=>void loadClientDashboard()}>{t("retry")}</button></div>}
+            {customerDashboardBusy&&<p className="account-loading" role="status">{t("loading")}</p>}
+            <div className="account-dashboard-grid">
+              <section className="account-card account-rewards-card">
+                <div className="account-card-head"><h2>{t("myRewards")}</h2><button type="button" onClick={()=>navigateAccount("awards")}>{t("allAwards")} <AppIcon name="chevron"/></button></div>
+                <div className="account-award-row">{dashboardAwards.slice(0,6).map((award:any)=><span className={`account-award rarity-${award.rarity||"common"}`} title={award.title} key={`${award.source}-${award.id}`}><AppIcon name={rewardIconName(award.icon)}/></span>)}{dashboardAwards.length===0&&<p className="account-empty">{customerDashboardBusy?t("loading"):t("emptyAwards")}</p>}</div>
+                <div className="account-next-reward">
+                  <span className="account-reward-emblem"><AppIcon name="crown"/></span>
+                  <div className="account-next-copy"><strong>{customerRewards?.nextPurchaseTier?.name||customerRewards?.purchaseTier?.name||t("awards")}</strong><small>{customerRewards?.nextPurchaseTier?t("nextCustomerRank"):t("highestCustomerRank")}</small></div>
+                  <AppIcon name="chevron"/>
+                </div>
+                <div className="account-progress-label"><span>{t("progressTo")} {customerRewards?.nextPurchaseTier?.name||""}</span><b>{customerRewards?.purchases??0}{customerRewards?.nextPurchaseTier?` / ${customerRewards.nextPurchaseTier.count}`:""}</b></div>
+                <div className="account-progress-track" role="progressbar" aria-label={t("progressTo")} aria-valuenow={customerRewards?.purchaseProgress??0} aria-valuemin={0} aria-valuemax={100}><i style={{width:`${customerRewards?.purchaseProgress??0}%`}}/></div>
+              </section>
+              <section className="account-card account-orders-card">
+                <div className="account-card-head"><h2>{t("recentOrders")}</h2><button type="button" onClick={()=>navigateAccount("orders")}>{t("allOrders")} <AppIcon name="chevron"/></button></div>
+                {customerOrders.length===0?<p className="account-empty">{customerDashboardBusy?t("loading"):t("emptyOrders")}</p>:customerOrders.slice(0,3).map((order:any)=><article className="account-order-row" key={order.id}><span className="account-order-icon"><AppIcon name={order.service==="Дистрибуция"?"distribution":"music"}/></span><div><strong>{order.service}</strong><small>{order.track} · #{order.id.slice(0,8).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString(locale)}</small></div><span className={`account-status ${order.status==="Завершён"?"complete":order.status==="В работе"?"working":"pending"}`}>{order.status}</span></article>)}
+              </section>
+              <section className="account-card account-activity-card">
+                <div className="account-card-head"><h2>{t("recentActivity")}</h2><button type="button" onClick={()=>setActivityExpanded(value=>!value)}>{activityExpanded?t("showLess"):t("allEvents")} <AppIcon name="chevron"/></button></div>
+                {dashboardActivity.length===0?<p className="account-empty">{customerDashboardBusy?t("loading"):t("emptyActivity")}</p>:dashboardActivity.slice(0,activityExpanded?undefined:3).map((item:any)=><article className="account-activity-row" key={item.id}><span className="account-activity-icon"><AppIcon name={item.kind==="order"?"orders":item.kind==="stream"?"headphones":item.kind==="award"?"trophy":"bell"}/></span><div><strong>{item.title}</strong><small>{item.detail}</small></div><time dateTime={item.date}>{new Date(item.date).toLocaleDateString(locale)}</time></article>)}
+              </section>
+              <button type="button" className="account-support-banner" onClick={()=>navigateAccount("support")}><span className="account-support-icon"><AppIcon name="headphones"/></span><span><strong>{t("supportBannerTitle")}</strong><small>{t("supportBannerText")}</small></span><AppIcon name="heart"/></button>
+            </div>
+          </section>
+        </>}
         {!customer ? <div className="customer-auth-card">{customerResetToken ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>НОВЫЙ ПАРОЛЬ.</h2><label>НОВЫЙ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetPassword} onChange={e=>setCustomerResetPassword(e.target.value)} placeholder="Не менее 12 символов"/></label><label>ПОВТОРИ ПАРОЛЬ<input type="password" autoComplete="new-password" value={customerResetConfirm} onChange={e=>setCustomerResetConfirm(e.target.value)} placeholder="Повтори новый пароль"/></label><button className="primary-btn" onClick={completeCustomerPasswordReset}>Сохранить новый пароль <ArrowIcon /></button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : customerForgotMode ? <><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h2>ЗАБЫЛИ ПАРОЛЬ?</h2><p className="muted">Укажи e-mail, на который зарегистрирован аккаунт. Запрос увидит администратор и подготовит ссылку для восстановления.</p><label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><button className="primary-btn" onClick={requestCustomerPasswordReset}>Отправить запрос <ArrowIcon /></button><button className="outline-btn" onClick={()=>{setCustomerForgotMode(false);setCustomerResetNotice("");}}>Назад ко входу</button>{customerResetNotice&&<p className="notice">{customerResetNotice}</p>}</> : <><div className="auth-switch"><button className={customerMode==="register"?"active":""} onClick={()=>setCustomerMode("register")}>Регистрация</button><button className={customerMode==="login"?"active":""} onClick={()=>setCustomerMode("login")}>Вход</button></div>{customerMode==="register"&&<><div className="signup-gift"><span className="signup-gift-icon">✦</span><div><b>Первая дистрибуция — за наш счёт</b><p>Создай аккаунт и получи один бесплатный выпуск релиза. Подарок закрепится за профилем и будет ждать в личном кабинете.</p></div></div><label>ТВОЁ ИМЯ<input value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Как к тебе обращаться"/></label></>}<label>EMAIL<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label><label>ПАРОЛЬ<input type="password" value={customerPassword} onChange={e=>setCustomerPassword(e.target.value)} placeholder="Не менее 10 символов" onKeyDown={e=>{if(e.key==="Enter")customerAuth();}}/></label><button className="primary-btn" disabled={customerBusy} onClick={customerAuth}>{customerBusy?"Подождите…":customerMode==="register"?<>Создать аккаунт <ArrowIcon /></>:<>Войти <ArrowIcon /></>}</button>{customerMode==="login"&&<button className="text-link" onClick={()=>{setCustomerForgotMode(true);setCustomerResetNotice("");}}>Забыли пароль?</button>}{customerError&&<p className="notice">{customerError}</p>}<small>Создай аккаунт, чтобы отправить заявку и вести проект: файлы, версии и переписка будут в одном месте.</small></>}</div> : <>
           <div className="account-tabs" role="tablist">
             <button className={accountTab==='profile'?'active':''} onClick={()=>setAccountTab('profile')}>{t('profile')}</button>
@@ -965,9 +1121,9 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             <button className={accountTab==='messages'?'active':''} onClick={()=>{setAccountTab('messages');void loadDirectConversations();}}>{t('messages')}</button>
           </div>
           {accountTab==='profile'&&<>
-          <div className="customer-profile-card"><div className="customer-avatar">{customer.avatarUrl?<img src={customer.avatarUrl} alt="Аватар профиля"/>:<span>{customer.name.trim().slice(0,1).toUpperCase()}</span>}</div><div className="customer-profile-fields"><div><b>{customer.name}</b><small>{customer.email}</small></div><label>Имя в профиле<input value={profileName} maxLength={60} onChange={e=>setProfileName(e.target.value)}/></label><label>О себе<textarea value={profileBio} maxLength={240} rows={3} onChange={e=>setProfileBio(e.target.value)}/></label><label>Аватар · PNG, JPG или WebP<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileAvatar(e.target.files?.[0]||null)}/></label><div className="displayed-rewards"><span>Показывать награды</span>{(customerRewards?.achievements||[]).filter((a:any)=>a.claimed).map((a:any)=><label key={a.id}><input type="checkbox" checked={displayedRewards.includes(a.id)} onChange={e=>setDisplayedRewards(v=>e.target.checked?[...v,a.id]:v.filter(id=>id!==a.id))}/>{a.title}</label>)}</div><div className="customer-profile-actions"><button className="primary-btn" disabled={profileBusy||profileName.trim().length<2} onClick={()=>saveCustomerProfile()}>{profileBusy?'Сохраняем…':'Сохранить профиль'}</button><button className="outline-btn" onClick={customerLogout}>Выйти</button></div></div></div>
+          <div className="customer-profile-card" id="customer-profile-editor"><div className="customer-avatar">{customer.avatarUrl?<img src={customer.avatarUrl} alt="Аватар профиля"/>:<span>{customer.name.trim().slice(0,1).toUpperCase()}</span>}</div><div className="customer-profile-fields"><div><b>{customer.name}</b><small>{customer.email}</small></div><label>Имя в профиле<input value={profileName} maxLength={60} onChange={e=>setProfileName(e.target.value)}/></label><label>О себе<textarea value={profileBio} maxLength={240} rows={3} onChange={e=>setProfileBio(e.target.value)}/></label><label>Аватар · PNG, JPG или WebP<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileAvatar(e.target.files?.[0]||null)}/></label><div className="displayed-rewards"><span>Показывать награды</span>{(customerRewards?.achievements||[]).filter((a:any)=>a.claimed).map((a:any)=><label key={a.id}><input type="checkbox" checked={displayedRewards.includes(a.id)} onChange={e=>setDisplayedRewards(v=>e.target.checked?[...v,a.id]:v.filter(id=>id!==a.id))}/>{a.title}</label>)}</div><div className="customer-profile-actions"><button className="primary-btn" disabled={profileBusy||profileName.trim().length<2} onClick={()=>saveCustomerProfile()}>{profileBusy?'Сохраняем…':'Сохранить профиль'}</button><button className="outline-btn" onClick={customerLogout}>{t("signOut")}</button></div></div></div>
           <p className="profile-crop-hint">Чтобы кадрировать аватар, выбери изображение и нажми «Сохранить профиль».</p>
-          <div className="rewards-panel">
+          <div className="rewards-panel" id="customer-rewards-details">
             <div className="rewards-balance"><div><small>SOUND POINTS · ТВОЙ БАЛАНС</small><strong>{customerRewards?.balance ?? 0} SP</strong></div><span className="muted">До 50% стоимости заказа можно оплатить баллами.</span></div>
             <div className="loyalty-grid">
               <article className="loyalty-card">
@@ -993,7 +1149,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           </div>
           </>}
           {accountTab==='security'&&<>
-          <section className="customer-security-card">
+          <section className="customer-security-card" id="customer-security-card">
             <div><span className="eyebrow">БЕЗОПАСНОСТЬ АККАУНТА</span><h2>Почта и пароль</h2><p>Почта используется для входа и восстановления. Чтобы изменить пароль, подтверди текущий.</p></div>
             <label>ПОЧТА ДЛЯ ВХОДА<input type="email" value={customer.email} readOnly/><small>Если нужно изменить почту, напиши в поддержку — адрес пока нельзя менять самостоятельно.</small></label>
             <div className="customer-password-grid">
@@ -1018,7 +1174,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
               {activeConversation?<><div className="direct-thread-log">{directMessages.map(message=><article className={message.senderId===customer.id?'mine':'theirs'} key={message.id}>{message.body}</article>)}</div><div className="direct-compose"><input value={directDraft} onChange={e=>setDirectDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')sendDirectMessage();}} placeholder="Сообщение…"/><button className="primary-btn" onClick={sendDirectMessage}>Отправить</button></div></>:<p className="muted">Выбери диалог слева или открой профиль пользователя.</p>}
             </section>
           </div>}
-          <div className="orders-panel notification-inbox" style={{display:'none'}}>
+          <div id="customer-notifications" className="orders-panel notification-inbox" style={{display:notificationsExpanded?'block':'none'}}>
             <div className="orders-title"><h2>УВЕДОМЛЕНИЯ · {customerNotifications.filter(item=>!item.readAt).length} НОВЫХ</h2><button className="outline-btn" onClick={loadCustomerNotifications}><RefreshIcon /> Обновить</button></div>
             <div className="push-controls">
               <div><b>УВЕДОМЛЕНИЯ НА УСТРОЙСТВО</b><small>{pushState==="enabled"?"Push включён на этом устройстве":pushState==="unsupported"?"Браузер не поддерживает push":pushState==="denied"?"Разрешение заблокировано":"Получай сообщения, даже когда сайт закрыт."}</small></div>
@@ -1031,7 +1187,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             </article>)}
           </div>
           <div className="customer-orders stream-customer-orders"><div className="orders-title"><h2>МОИ ПРОСЛУШКИ</h2><button className="outline-btn" onClick={loadCustomerStreamSubmissions}><RefreshIcon/> Обновить</button></div>{customerStreamSubmissions.length===0?<p className="muted">Ты ещё не отправлял треки на эфир. <button className="text-link" onClick={()=>setSection('stream')}>Попасть на прослушку <ArrowIcon/></button></p>:customerStreamSubmissions.map((item:any)=><article className="customer-order stream-customer-item" key={item.id}><div><b>{item.title}</b><p>{item.artist} · {item.status}</p><small>{new Date(item.createdAt).toLocaleDateString('ru-RU')} · ARTEMLINK: {item.hostScore?item.hostScore+'/10':'ожидает оценки'} · зрители: {item.communityScore?item.communityScore+'/5':'ожидает оценок'}</small></div>{item.hostComment&&<p>{item.hostComment}</p>}</article>)}</div>
-          <p className="muted presence-disclosure">Для поддержки аккаунта администратор видит, когда пользователь активен на сайте. Содержимое личных сообщений и пароли не отображаются в статусе активности.</p><div className="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}><RefreshIcon /> Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Итоговая стоимость: {o.price}{o.pointsUsed? " · учтена скидка "+o.pointsUsed+"% ("+o.pointsUsed+" SP)":""}</small>}{o.giftApplied&&<small>Подарок регистрации: бесплатная первая дистрибуция</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
+          <p className="muted presence-disclosure">Для поддержки аккаунта администратор видит, когда пользователь активен на сайте. Содержимое личных сообщений и пароли не отображаются в статусе активности.</p>          <div className="customer-orders" id="customer-orders"><div className="orders-title"><h2>МОИ ЗАКАЗЫ</h2><button className="outline-btn" onClick={loadCustomerOrders}><RefreshIcon /> Обновить</button></div>{customerOrders.length===0?<p className="muted">Заказов пока нет. Создай первый проект ниже.</p>:customerOrders.map(o=><article className="customer-order" key={o.id}><div><b>{o.track}</b><p>{o.service} · {o.status}</p><small>Оплата: {o.paymentStatus||"Ожидает оплаты"} · {new Date(o.createdAt).toLocaleDateString("ru-RU")}</small>{o.price&&<small>Итоговая стоимость: {o.price}{o.pointsUsed? " · учтена скидка "+o.pointsUsed+"% ("+o.pointsUsed+" SP)":""}</small>}{o.giftApplied&&<small>Подарок регистрации: бесплатная первая дистрибуция</small>}</div><div className="customer-order-actions"><button className="outline-btn" onClick={()=>showCustomerContract(o.id)}>Условия / договор</button><button className="outline-btn" onClick={()=>loadOrderChat(o.id)}>Чат проекта</button></div>{o.versions?.map((v:any)=><div className="customer-version" key={v.id}><span>{v.label} · {v.originalName}</span><audio controls preload="none" src={`/api/files/${v.id}`}/><a href={`/api/files/${v.id}`}>Скачать</a></div>)}</article>)}</div></>}
         <div className="new-order-title"><div className="eyebrow">{customer?"Новая заявка":"Войди в аккаунт, чтобы продолжить"}</div><h2>Новая заявка</h2></div>
         <div className="form-layout"><div className="form-main">
           <label>Имя<input value={name} readOnly={Boolean(customer)} onChange={e=>setName(e.target.value)} placeholder="Как к тебе обращаться"/></label>
@@ -1134,7 +1290,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
 
       {contractOpen && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setContractOpen(false)}><CloseIcon /></button><div className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</div><h2>УСЛОВИЯ ЗАКАЗА</h2><p>Это пока не готовый к подписанию юридический документ. После выбора применимого права подготовим отдельный договор между двумя физическими лицами.</p><div className="contract-preview"><b>Заказчик:</b> {name}<br/><b>Исполнитель:</b> Артём (ФИО и данные будут добавлены)<br/><b>Страна заказчика:</b> {country}<br/><b>Услуга:</b> {service}<br/><b>Проект:</b> {track}<br/><b>Описание:</b> {brief || "Не указано"}<br/><b>Цена и срок:</b> согласуются отдельно до заключения договора.</div><label className="check"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Я понимаю, что это предварительный просмотр, а не подписание договора.</label><button className="primary-btn" disabled={!accepted} onClick={()=>{setContractOpen(false);setNotice("Данные сохранены только в демонстрации. Подписание будет включено после реализации юридического модуля.");}}>Подтвердить ознакомление</button></div></div>}
 
-      {publicProfile&&<div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}><section className="modal public-profile-modal"><button className="modal-close" onClick={()=>setPublicProfile(null)}>×</button><div className="public-profile-head">{publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}<div><span className="eyebrow">{t('publicProfile')}</span><h2>{publicProfile.name}</h2><small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?t('online'):t('offline')}</small></div></div>{publicProfile.bio&&<p>{publicProfile.bio}</p>}<div className="public-profile-stats"><div><b>{publicProfile.points||0}</b><span>SP</span></div><div><b>{publicProfile.submitted||0}</b><span>Треки</span></div><div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div><div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div></div>{publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}>🏆 {reward.title}</span>)}</div>}<button className="primary-btn" onClick={()=>{if(customer){setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);}setPublicProfile(null);}}>{t('sendMessage')}</button></section></div>}
+      {publicProfile&&<div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}><section className="modal public-profile-modal"><button className="modal-close" onClick={()=>setPublicProfile(null)}><AppIcon name="close"/></button><div className="public-profile-head">{publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}<div><span className="eyebrow">{t('publicProfile')}</span><h2>{publicProfile.name}</h2><small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?t('online'):t('offline')}</small></div></div>{publicProfile.bio&&<p>{publicProfile.bio}</p>}<div className="public-profile-stats"><div><b>{publicProfile.points||0}</b><span>SP</span></div><div><b>{publicProfile.submitted||0}</b><span>Треки</span></div><div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div><div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div></div>{publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}><AppIcon name={rewardIconName(reward.icon)}/>{reward.title}</span>)}</div>}<button className="primary-btn" onClick={()=>{if(customer){setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);}setPublicProfile(null);}}>{t('sendMessage')}</button></section></div>}
 
       {profileCropUrl&&<div className="modal-backdrop avatar-crop-backdrop" onClick={event=>{if(event.target===event.currentTarget)closeAvatarCrop();}}><section className="modal avatar-crop-modal"><button className="modal-close" onClick={closeAvatarCrop} aria-label="Закрыть">×</button><span className="eyebrow">ПРОФИЛЬ / АВАТАР</span><h2>Кадрирование</h2><p>Перетащи изображение, чтобы выбрать область. Увеличь его, если нужно.</p><canvas ref={cropCanvasRef} width={280} height={280} className="avatar-crop-canvas" onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);cropDragRef.current={x:event.clientX,y:event.clientY,offsetX:profileCropOffset.x,offsetY:profileCropOffset.y};}} onPointerMove={event=>{const drag=cropDragRef.current;if(drag)setProfileCropOffset({x:Math.max(-250,Math.min(250,drag.offsetX+event.clientX-drag.x)),y:Math.max(-250,Math.min(250,drag.offsetY+event.clientY-drag.y))});}} onPointerUp={()=>{cropDragRef.current=null;}} onPointerCancel={()=>{cropDragRef.current=null;}} aria-label="Область кадрирования аватара"/><label className="avatar-crop-zoom">МАСШТАБ<input type="range" min="1" max="3" step=".01" value={profileCropZoom} onChange={event=>setProfileCropZoom(Number(event.target.value))}/></label><div className="customer-profile-actions"><button className="outline-btn" onClick={closeAvatarCrop}>Отмена</button><button className="primary-btn" disabled={profileBusy} onClick={applyAvatarCrop}>{profileBusy?'Сохраняем…':'Кадрировать и сохранить'}</button></div></section></div>}
 
@@ -1149,5 +1305,6 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
       {viewContract && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setViewContract(null)}><CloseIcon /></button><div className="eyebrow">УСЛОВИЯ ЗАКАЗА</div><h2>ДОГОВОР НА УСЛУГИ</h2><div className="contract-reading-label">ПОЛНЫЙ ТЕКСТ ДОГОВОРА · ПРОЧИТАЙ ПЕРЕД ПОДПИСАНИЕМ</div><div className="contract-preview"><b>Заказчик:</b> {customer?.name} · {customer?.email}<br/><b>Исполнитель:</b> ARTEMLINK STUDIO (реквизиты Исполнителя должны быть внесены в окончательную редакцию до запуска)<br/><b>Проект:</b> {customerOrders.find(o=>o.id===contractOrderId)?.track||"Музыкальный проект"}<br/><b>Услуга:</b> {customerOrders.find(o=>o.id===contractOrderId)?.service||"Аудиопроизводство"}<br/><b>Стоимость:</b> {viewContract.price} {viewContract.currency}<br/>{(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)?<><b>Подарок:</b> первая дистрибуция бесплатно<br/></>:null}{(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)?null:<><b>Скидка SOUND POINTS:</b> {contractPointsToUse}%<br/><b>К оплате после скидки:</b> {(()=>{const n=Number(String(viewContract.price).replace(",", "."));return Number.isFinite(n)?(n*(1-contractPointsToUse/100)).toFixed(2):viewContract.price;})()} {viewContract.currency}<br/></>}
 <b>Срок:</b> {viewContract.dueDate||"Согласуется сторонами"}<br/><b>Количество раундов правок:</b> {viewContract.revisions}<br/><b>Состав работ:</b><br/>{viewContract.scope}<hr/><b>Основные условия</b><br/>1. Заказчик подтверждает наличие прав и разрешений на переданные аудиоматериалы, композиции, исполнения, семплы и иные объекты.<br/>2. Исполнитель использует исходники только для выполнения согласованного заказа и не публикует проект в портфолио без отдельного согласия Заказчика.<br/>3. Включённое количество правок ограничено указанным выше числом и первоначальным техническим заданием. Новые задачи согласуются и оплачиваются отдельно.<br/>4. Финальные файлы передаются после согласования результата и полной оплаты, если стороны письменно не договорились иначе.<br/>5. Стороны обязуются не раскрывать непубличные исходники, черновики и переписку, кроме случаев, необходимых для исполнения заказа или предусмотренных законом.<br/>6. Заказчик проверяет результат и направляет единый список замечаний в течение 5 календарных дней после получения версии.<br/>7. Настоящие условия являются индивидуальным заданием к договору оказания услуг. До публичного запуска в договор должны быть добавлены полные юридические данные Исполнителя и проверено применимое право.</div>{viewContract.acceptedAt?<div className="signed-contract"><p className="notice">Договор подписан: {new Date(viewContract.acceptedAt).toLocaleString("ru-RU")}. Редакция: {viewContract.versionHash?.slice(0,16)} · Подпись сохранена.</p>{viewContract.signatureData&&<img className="saved-signature" src={viewContract.signatureData} alt="Сохранённая подпись клиента"/>}<p className="muted">Сохранены подпись, идентификатор аккаунта, время и хеш редакции договора. Это простая электронная подпись, а не квалифицированная электронная подпись.</p></div>:<><p className="muted">Проверь полный текст договора выше. Подпись ниже будет связана с этой редакцией и твоим аккаунтом.</p>{!(customerOrders.find(o=>o.id===contractOrderId)?.giftApplied)&&<div className="contract-points"><label htmlFor="contract-points-range">Использовать SOUND POINTS (до 50% стоимости)</label><input id="contract-points-range" type="range" min="0" max={Number(String(viewContract.price).replace(",", "."))>0?Math.min(50,customerRewards?.balance||0):0} value={contractPointsToUse} onChange={e=>setContractPointsToUse(Number(e.target.value))}/><strong>{contractPointsToUse} SP · скидка {contractPointsToUse}%</strong><small>На балансе: {customerRewards?.balance||0} SP. Неиспользованные баллы останутся в аккаунте.</small></div>}<div className="signature-area"><label>ТВОЯ ПОДПИСЬ</label><canvas ref={signatureCanvasRef} className="signature-pad" width={640} height={180} onPointerDown={beginSignature} onPointerMove={moveSignature} onPointerUp={endSignature} onPointerCancel={endSignature} aria-label="Поле для рукописной подписи"/><div className="signature-actions"><button className="outline-btn" onClick={clearSignature}>Очистить</button><button className="primary-btn" disabled={!signatureDrawn} onClick={acceptCustomerContract}>Подписать договор <ArrowIcon /></button></div></div><p className="muted">Эта подпись фиксирует согласие с электронной редакцией договора. Для документов, где закон требует квалифицированную подпись, понадобится отдельный сертифицированный сервис.</p></>}</div></div>}
     </main>
+    </LocalizedCopy>
   );
 }
