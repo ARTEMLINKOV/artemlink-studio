@@ -1029,6 +1029,16 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             <div className="reward-benefit"><b>Подарок за регистрацию · Первая дистрибуция</b><br/>{customerRewards?.benefit?.status==="used"?"Подарок уже использован. Спасибо, что выпускаешь музыку с нами.":customerRewards?.benefit?.status==="reserved"?"Подарок закреплён за твоей заявкой на дистрибуцию.":customerRewards?.benefit?.status==="available"?"Бонус доступен: оформи первую заявку на дистрибуцию.":"Бонус на первую дистрибуцию доступен новым аккаунтам."}</div>
           </div>
           </>}
+          <section className="account-home-grid" aria-label="Последние события аккаунта">
+            <article className="account-home-card">
+              <div className="account-home-card-head"><h2>Последние заказы</h2><button onClick={()=>document.getElementById("account-orders")?.scrollIntoView({behavior:"smooth"})}>Все заказы →</button></div>
+              {customerOrders.length===0?<p className="muted">Здесь появятся твои проекты после оформления первого заказа.</p>:customerOrders.slice(0,3).map((order:any)=><div className="account-home-row" key={order.id}><span className="account-home-symbol">♫</span><div><b>{order.service}</b><small>{order.track} · {new Date(order.createdAt).toLocaleDateString(locale==="en"?"en-US":locale==="uk"?"uk-UA":locale==="kk"?"kk-KZ":"ru-RU")}</small></div><i>{order.status}</i></div>)}
+            </article>
+            <article className="account-home-card">
+              <div className="account-home-card-head"><h2>Последняя активность</h2><button onClick={()=>document.getElementById("account-notifications")?.scrollIntoView({behavior:"smooth"})}>Все события →</button></div>
+              {customerNotifications.length===0?<p className="muted">Новые достижения, сообщения и обновления заказов появятся здесь.</p>:customerNotifications.slice(0,3).map((item:any)=><div className="account-home-row" key={item.id}><span className="account-home-symbol">✦</span><div><b>{item.title}</b><small>{item.body}</small></div><i>{new Date(item.createdAt).toLocaleDateString(locale==="en"?"en-US":locale==="uk"?"uk-UA":locale==="kk"?"kk-KZ":"ru-RU")}</i></div>)}
+            </article>
+          </section>
           {accountTab==='security'&&<>
           <section className="customer-security-card">
             <div><span className="eyebrow">БЕЗОПАСНОСТЬ АККАУНТА</span><h2>Почта и пароль</h2><p>Почта используется для входа и восстановления. Чтобы изменить пароль, подтверди текущий.</p></div>
