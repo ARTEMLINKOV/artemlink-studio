@@ -180,7 +180,7 @@ function stopGateway() {
 
 const SAFE_EXTERNAL_HOSTS = new Set([
   "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
-  "youtube.com", "www.youtube.com", "youtu.be", "t.me", "telegram.me",
+  "youtube.com", "www.youtube.com", "youtu.be", "twitch.tv", "www.twitch.tv", "clips.twitch.tv", "t.me", "telegram.me",
   "soundcloud.com", "www.soundcloud.com", "vk.com", "www.vk.com",
   "bandcamp.com", "www.bandcamp.com", "spotify.com", "open.spotify.com",
   "music.apple.com"
