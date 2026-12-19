@@ -1842,7 +1842,7 @@ html,body{overflow-x:hidden}
 .studio-app .studio-sidebar-nav button.active>span{color:var(--accent-blue)}
 @media(max-width:680px){
  .studio-app .account-overview{grid-template-columns:1fr}
- .studio-app .account-overview-side{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+ .studio-app .account-overview-side{grid-column:1;grid-row:3;grid-template-columns:1fr 1fr;grid-template-rows:auto}
  .studio-app .account-quick-balance,.studio-app .account-quick-achievements{padding:12px}
  .studio-app .account-quick-balance strong{font-size:23px}
  .studio-app .hero-stream-link,.studio-app .cta-text-link{min-height:44px}
