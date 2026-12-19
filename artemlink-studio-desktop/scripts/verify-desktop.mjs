@@ -18,11 +18,19 @@ const visualInvariants = [
   [".studio-stage>.topbar", "width: auto !important"],
   [".hero-buttons .hero-stream-link", "al-live-shimmer"],
   [".hero-art .disc", "animation:al-spin 1.8s linear infinite!important"],
-  [".hero-art .hero-disc-position", "width:min(55vw,620px)!important"]
+  [".studio-stage>.hero .hero-disc-position", "width: min(58vw, 650px) !important"]
 ];
 for (const [selector, rule] of visualInvariants) {
   if (!studioCss.includes(selector) || !studioCss.includes(rule)) {
     throw new Error(`Visual layout invariant is missing: ${selector} / ${rule}`);
+  }
+}
+for (const [selector, rule] of [
+  [".studio-stage>.topbar", "margin-left: -14px !important"],
+  [".studio-stage>.hero .hero-disc-position", "width: min(78vw, 460px) !important"]
+]) {
+  if (!studioCss.includes(selector) || !studioCss.includes(rule)) {
+    throw new Error(`Responsive layout invariant is missing: ${selector} / ${rule}`);
   }
 }
 if (/\.studio-app button\s*,[^{}]*\{[^}]*border-radius:\s*999px\s*!important/s.test(studioCss)) {
