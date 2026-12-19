@@ -1896,6 +1896,24 @@ html,body{overflow-x:clip}
     width: min(58vw, 650px) !important;
   }
 }
+/* Let the header rule reach both edges of the content stage, not stop at its inner padding. */
+@media (min-width: 681px) {
+  .studio-stage>.topbar {
+    margin-left: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
+    margin-right: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
+    padding-left: clamp(18px, 2.4vw, 36px) !important;
+    padding-right: clamp(18px, 2.4vw, 36px) !important;
+  }
+}
+@media (max-width: 680px) {
+  .studio-stage>.topbar {
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+
 .studio-stage>.topbar .locale-switch {
   position: relative;
   display: inline-flex;
