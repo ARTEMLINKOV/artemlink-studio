@@ -152,6 +152,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const [notificationsExpanded, setNotificationsExpanded] = useState(false);
   const [activeAccountTarget, setActiveAccountTarget] = useState("profile");
+  const [accountDetail,setAccountDetail]=useState<"profile"|"security"|"messages"|"notifications"|"orders"|"awards"|"privacy"|null>(null);
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [communityLeaderboard, setCommunityLeaderboard] = useState<any[]>([]);
   const [streamSubmissions,setStreamSubmissions]=useState<any[]>([]);
@@ -586,25 +587,38 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   function navigateAccount(target:string) {
     setClientMenuOpen(false);
     setActiveAccountTarget(target);
+    setAccountDetail(null);
     if (target === "distribution") { setSection("distribution"); return; }
     if (target === "stream") { setSection("stream"); return; }
     if (target === "support") { setSupportOpen(true); return; }
     if (target === "appearance") { setTheme(current => current === "dark" ? "light" : "dark"); return; }
     if (target === "language") { document.getElementById("locale-select")?.focus(); return; }
     if (target === "logout") { void customerLogout(); return; }
-    if (target === "privacy" || target === "settings") {
+    if (target === "privacy") {
+      setAccountDetail("privacy");
+      setAccountTab("security");
+      window.setTimeout(() => document.getElementById("customer-security-card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+      return;
+    }
+    if (target === "settings") {
+      setAccountDetail("security");
       setAccountTab("security");
       window.setTimeout(() => document.getElementById("customer-security-card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
       return;
     }
     if (target === "notifications") {
+      setAccountDetail("notifications");
+      setAccountTab("profile");
       setNotificationsExpanded(true);
       void loadCustomerNotifications();
       window.setTimeout(() => document.getElementById("customer-notifications")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
       return;
     }
-    if(target==="profile"||target==="awards")setAccountTab("profile");
-    const destinations:Record<string,string> = { profile:"account-dashboard", orders:"customer-orders", awards:"customer-rewards-details" };
+    if(target==="profile"){setAccountDetail("profile");setAccountTab("profile");}
+    if(target==="awards"){setAccountDetail("awards");setAccountTab("profile");}
+    if(target==="orders"){setAccountDetail("orders");setAccountTab("profile");}
+    if(target==="messages"){setAccountDetail("messages");setAccountTab("messages");void loadDirectConversations();}
+    const destinations:Record<string,string> = { profile:"customer-profile-editor", orders:"customer-orders", awards:"customer-rewards-details" };
     const destination = destinations[target];
     if (destination) window.setTimeout(()=>document.getElementById(destination)?.scrollIntoView({ behavior: "smooth", block: "start" }),0);
   }
@@ -1061,8 +1075,9 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           </div>
         </div>
       </section>}
-      {section === "client" && <section className={`workspace ${customer ? "account-workspace" : ""}`}>
+      {section === "client" && <section className={`workspace ${customer ? "account-workspace" : ""} ${accountDetail ? `account-detail-open account-detail-${accountDetail}` : ""}`}>
         <button className="back" onClick={() => {setSection("home");setNotice("");}}><ArrowIcon direction="left" /> На главную</button>
+        {customer&&accountDetail&&<button className="account-detail-back" type="button" onClick={()=>setAccountDetail(null)}><ArrowIcon direction="left" /> К обзору кабинета</button>}
         {!customer&&<><div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">Личный кабинет</h1></>}
         {customer&&<>
           {clientMenuOpen&&<button className="account-menu-backdrop" type="button" aria-label={t("closeMenu")} onClick={()=>setClientMenuOpen(false)}/>}

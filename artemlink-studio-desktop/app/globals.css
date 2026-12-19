@@ -1621,6 +1621,35 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .account-profile-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.9fr);align-items:center;gap:22px;min-height:263px;padding:28px 30px;border:1px solid var(--line-soft);border-radius:14px;background:linear-gradient(112deg,var(--surface) 30%,color-mix(in srgb,var(--surface) 66%,#343a3b) 100%);box-shadow:var(--shadow-soft)}
 .account-profile-identity{position:relative;z-index:1;display:flex;align-items:center;gap:20px;min-width:0}
 .account-workspace>.account-tabs{display:none}
+.account-detail-back{display:none}
+@media(min-width:761px){
+  .account-detail-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 14px 230px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11px}
+}
+.account-workspace.account-detail-open>.account-dashboard{display:none}
+.account-workspace:not(.account-detail-open)>.customer-profile-card,
+.account-workspace:not(.account-detail-open)>.profile-crop-hint,
+.account-workspace:not(.account-detail-open)>.rewards-panel,
+.account-workspace:not(.account-detail-open)>.customer-security-card,
+.account-workspace:not(.account-detail-open)>.direct-messenger,
+.account-workspace:not(.account-detail-open)>.notification-inbox,
+.account-workspace:not(.account-detail-open)>.stream-customer-orders,
+.account-workspace:not(.account-detail-open)>.presence-disclosure,
+.account-workspace:not(.account-detail-open)>.customer-orders,
+.account-workspace:not(.account-detail-open)>.new-order-title,
+.account-workspace:not(.account-detail-open)>.form-layout{display:none!important}
+.account-workspace.account-detail-profile>.customer-profile-card,
+.account-workspace.account-detail-profile>.profile-crop-hint,
+.account-workspace.account-detail-profile>.rewards-panel,
+.account-workspace.account-detail-awards>.rewards-panel,
+.account-workspace.account-detail-security>.customer-security-card,
+.account-workspace.account-detail-privacy>.customer-security-card,
+.account-workspace.account-detail-messages>.direct-messenger,
+.account-workspace.account-detail-notifications>.notification-inbox,
+.account-workspace.account-detail-orders>.stream-customer-orders,
+.account-workspace.account-detail-orders>.presence-disclosure,
+.account-workspace.account-detail-orders>#customer-orders{display:block!important}
+.account-workspace.account-detail-profile>.rewards-panel,
+.account-workspace.account-detail-awards>.rewards-panel{display:block!important}
 .account-avatar{width:112px;height:112px;flex:0 0 112px;display:grid;place-items:center;overflow:hidden;border:1px solid #6b706e;border-radius:50%;background:var(--surface-soft);color:var(--ink);font-size:38px;font-weight:700}
 .account-avatar img{width:100%;height:100%;object-fit:cover}
 .account-profile-copy{min-width:0}
@@ -1737,6 +1766,7 @@ main{background:var(--page)!important;color:var(--ink)!important}
 }
 @media(max-width:760px){
   .topbar{height:62px;min-height:62px;padding:0 14px;gap:9px}
+  .account-detail-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 14px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11px}
   .topbar nav,.top-actions .account-link,.top-actions .country-btn{display:none}
   .account-topbar{justify-content:space-between}
   .account-topbar .brand{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px}
