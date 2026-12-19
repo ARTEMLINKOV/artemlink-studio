@@ -1817,6 +1817,7 @@ html,body{overflow-x:hidden}
 .studio-app .hero-stream-link:hover,.studio-app .cta-text-link:hover,.studio-app .home-live-float:hover,
 .studio-app .nav-stream-link:hover{background:var(--accent-hover);color:#fff;transform:translateY(-1px)}
 .studio-app .hero-art{background:transparent!important}
+:root[data-theme="dark"] .studio-app .hero-art{background:transparent!important}
 .studio-app .hero-art:before,.studio-app .hero-art:after{display:none!important;content:none!important}
 .studio-app .hero-disc-position{background:transparent!important}
 .studio-app .account-workspace,.studio-app .account-layout,.studio-app .account-main-content{margin-left:auto;margin-right:auto}
