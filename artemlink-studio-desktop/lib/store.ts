@@ -810,7 +810,7 @@ export async function listDirectConversations(customerId:string, search='') {
     CASE WHEN ${blocked} THEN 1 ELSE 0 END AS isBlocked
     FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
     WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name LIMIT 100`,
-    [customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,Date.now()-90_000,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
+    [customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,Date.now()-90_000,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
 }
 export async function listDirectMessages(customerId:string,otherId:string) {
   const db=await getDb();
