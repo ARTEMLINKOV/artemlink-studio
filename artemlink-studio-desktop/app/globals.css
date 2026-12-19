@@ -1803,18 +1803,18 @@ html,body{overflow-x:clip}
 
 /* ARTEMLINK STUDIO — blue accent, rounded controls and centered account layout. */
 .studio-app{--accent-blue:#38a6f5;--accent-hover:#1689dc;--accent:#38a6f5}
-.studio-app button,.studio-app .primary-btn,.studio-app .outline-btn,.studio-app .country-btn,
+.studio-app .primary-btn,.studio-app .outline-btn,.studio-app .country-btn,
 .studio-app .hero-stream-link,.studio-app .nav-stream-link,.studio-app .cta-text-link,
 .studio-app .home-live-float,.studio-app .stream-jump-button,.studio-app .stream-priority-btn,
 .studio-app .reward-claim,.studio-app .text-link{border-radius:999px!important}
 .studio-app button:focus-visible,.studio-app a:focus-visible{outline-color:var(--accent-blue)}
 .studio-app .primary-btn{background:var(--accent-blue);color:#071522}
 .studio-app .primary-btn:hover:not(:disabled){background:var(--accent-hover);color:#fff}
-.studio-app .hero-stream-link,.studio-app .cta-text-link,.studio-app .home-live-float,
+.studio-app .cta-text-link,.studio-app .home-live-float,
 .studio-app .nav-stream-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;
   padding:13px 19px;background:var(--accent-blue);color:#071522;border:1px solid var(--accent-blue);
   font-size:11px;font-weight:800;letter-spacing:.02em;transition:background .18s ease,transform .18s ease}
-.studio-app .hero-stream-link:hover,.studio-app .cta-text-link:hover,.studio-app .home-live-float:hover,
+.studio-app .cta-text-link:hover,.studio-app .home-live-float:hover,
 .studio-app .nav-stream-link:hover{background:var(--accent-hover);color:#fff;transform:translateY(-1px)}
 .studio-app .hero-art{background:transparent!important}
 :root[data-theme="dark"] .studio-app .hero-art{background:transparent!important}
@@ -1922,39 +1922,6 @@ html,body{overflow-x:clip}
   border-bottom: 1.5px solid var(--muted-ink);
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
-}
-.studio-app .hero-buttons .hero-stream-link {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: linear-gradient(110deg,#168fe0 0%,#45b6ff 28%,#168fe0 55%,#55c2ff 78%,#168fe0 100%) !important;
-  background-size: 220% 100% !important;
-  color: #fff !important;
-  border: 1px solid #55baff !important;
-  box-shadow: 0 0 0 5px #35a7ee18,0 7px 24px #168fe044 !important;
-  animation: hero-live-shimmer 3.2s ease-in-out infinite,hero-live-breathe 2.4s ease-in-out infinite !important;
-}
-.studio-app .hero-buttons .hero-stream-link:before {
-  content: "";
-  position: absolute;
-  inset: -40% auto -40% -45%;
-  width: 35%;
-  background: linear-gradient(90deg,transparent,#ffffff75,transparent);
-  transform: skewX(-22deg);
-  animation: hero-live-sweep 3.2s ease-in-out infinite;
-  z-index: -1;
-  pointer-events: none;
-}
-.studio-app .hero-buttons .hero-stream-link .live-dot {
-  background: #fff !important;
-  box-shadow: 0 0 0 3px #ffffff35,0 0 12px #fff !important;
-}
-@keyframes hero-live-shimmer { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
-@keyframes hero-live-breathe { 0%,100%{box-shadow:0 0 0 4px #35a7ee18,0 7px 20px #168fe033} 50%{box-shadow:0 0 0 7px #35a7ee25,0 8px 28px #168fe066} }
-@keyframes hero-live-sweep { 0%,35%{left:-45%} 75%,100%{left:130%} }
-@media(prefers-reduced-motion:reduce) {
-  .studio-app .hero-buttons .hero-stream-link,
-  .studio-app .hero-buttons .hero-stream-link:before { animation: none !important; }
 }
 @media(max-width:760px) {
   .studio-sidebar { overflow-y: auto !important; }
