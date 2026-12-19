@@ -1952,3 +1952,20 @@ html,body{overflow-x:clip}
     right: -10% !important;
   }
 }
+
+
+/* Social features: friends, privacy, presence and direct-message receipts. */
+.social-friends-panel{display:grid;gap:14px}
+.social-friends-panel>h3{margin:18px 0 2px;font-size:13px;letter-spacing:.08em}
+.social-privacy-toggle{display:flex!important;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line,rgba(128,128,128,.22));border-radius:12px}
+.social-privacy-toggle input{width:auto!important}
+.social-person-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.16))}
+.social-person-row>b{min-width:130px}
+.social-person-row>span{flex:1;color:var(--muted,#888);font-size:13px}
+.social-person-row .primary-btn,.social-person-row .outline-btn{padding:9px 13px}
+.public-profile-social-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.message-read-state{display:block;margin-top:5px;font-size:10px;opacity:.65;text-align:right}
+.direct-thread-log article .message-read-state{color:inherit}
+.direct-conversations button small.is-online,.social-person-row .is-online,.public-profile-head .is-online{color:#269b69}
+.direct-conversations button small.is-offline,.social-person-row .is-offline,.public-profile-head .is-offline{color:var(--muted,#888)}
+@media(max-width:680px){.social-person-row{align-items:flex-start}.social-person-row>b{width:100%}.social-person-row>span{flex-basis:100%}.public-profile-social-actions>*{flex:1 1 100%}}
