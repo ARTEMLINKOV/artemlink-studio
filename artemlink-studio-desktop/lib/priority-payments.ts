@@ -116,7 +116,7 @@ export async function applyYooMoneyNotification(params:Record<string,string>) {
   const db=await getDb();
   const label=String(params.label||'');
   const operationId=String(params.operation_id||'');
-  if(!label||!operationId||params.test_notification==='true'||params.unaccepted==='true'||params.codepro==='true')return false;
+  if(!label||!operationId||!['p2p-incoming','card-incoming'].includes(params.notification_type)||params.test_notification==='true'||params.unaccepted==='true'||params.codepro==='true')return false;
   if(row<any>(db,'SELECT provider_operation_id FROM priority_payments WHERE provider_operation_id=?',[operationId]))return false;
   const payment=row<any>(db,'SELECT id,amount,currency,status FROM priority_payments WHERE label=? AND provider=?',[label,'yoomoney']);
   if(!payment || payment.status!=='Ожидает оплаты' || payment.currency!=='RUB' || params.currency!=='643')return false;
