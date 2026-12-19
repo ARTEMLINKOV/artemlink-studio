@@ -796,7 +796,7 @@ export async function listDirectConversations(customerId:string, search='') {
 export async function listDirectMessages(customerId:string,otherId:string) {
   const db=await getDb();
   db.run('UPDATE direct_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',[new Date().toISOString(),otherId,customerId]);
-  persist(db);
+  if(db.getRowsModified()>0) persist(db);
   return many<any>(db,`SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt,read_at AS readAt FROM direct_messages
     WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY created_at ASC LIMIT 200`,
     [customerId,otherId,otherId,customerId]);
