@@ -261,6 +261,20 @@ const block=await request("/api/customer/social",{method:"POST",cookie:customerC
 expectStatus(block,200,"Block customer");
 const blockedDm=await request("/api/customer/messages",{method:"POST",cookie:secondCustomer.cookie,body:{recipientId:customerIdA,body:"Blocked message"}});
 expectStatus(blockedDm,400,"Blocked direct message rejected");
+const presenceB=await request("/api/customer/presence",{method:"POST",cookie:secondCustomer.cookie,body:{page:"client"}});
+expectStatus(presenceB,200,"Second customer presence heartbeat");
+const visiblePresence=await request(`/api/customer/public/${encodeURIComponent(customerIdB)}`,{cookie:customerCookie});
+expectStatus(visiblePresence,200,"Visible public presence");
+assert.equal(visiblePresence.data.profile.online,true);
+const privatePresence=await request("/api/customer/social",{method:"POST",cookie:secondCustomer.cookie,body:{action:"set_privacy",showPresence:false}});
+expectStatus(privatePresence,200,"Hide presence");
+const hiddenPresence=await request(`/api/customer/public/${encodeURIComponent(customerIdB)}`,{cookie:customerCookie});
+expectStatus(hiddenPresence,200,"Hidden public presence");
+assert.equal(hiddenPresence.data.profile.online,false);
+assert.equal(hiddenPresence.data.profile.lastSeen,null);
+const unblock=await request("/api/customer/social",{method:"POST",cookie:customerCookie,body:{action:"unblock",targetId:customerIdB}});
+expectStatus(unblock,200,"Unblock customer");
+
 
 
 const ownerOrderList = await request("/api/orders", { cookie: ownerCookie });
