@@ -692,7 +692,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     if (section === "owner" && ownerAuthenticated) void loadNotificationSettings();
   }, [section, ownerAuthenticated]);
 
-  useEffect(() => { if(section==='client'&&customer&&accountTab==='friends'){void loadSocial();const timer=window.setInterval(()=>void loadSocial(),30000);return()=>window.clearInterval(timer);} },[section,customer?.id,accountTab]);
+  useEffect(() => { if(section==='client'&&customer&&accountTab==='friends'){void loadSocial();const timer=window.setInterval(()=>void loadSocial(),30000);return()=>window.clearInterval(timer);} },[section,customer?.id,accountTab,socialSearch]);
   useEffect(() => { if(section!=='client'||accountTab!=='messages'||!activeConversation)return;const refresh=async()=>{const response=await fetch(`/api/customer/messages?with=${encodeURIComponent(activeConversation)}`,{cache:'no-store'});if(response.ok){const data=await response.json();setDirectMessages(data.messages||[]);void loadDirectConversations();}};void refresh();const timer=window.setInterval(refresh,5000);return()=>window.clearInterval(timer); },[section,accountTab,activeConversation]);
   useEffect(() => { if (!viewContract?.versionHash) return; setSignatureDrawn(false); const canvas=signatureCanvasRef.current; if(canvas){const ctx=canvas.getContext("2d");ctx?.clearRect(0,0,canvas.width,canvas.height);} }, [viewContract?.versionHash]);
   useEffect(() => {
