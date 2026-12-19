@@ -1991,7 +1991,7 @@ html,body{overflow-x:hidden}
   padding:0 34px 0 13px !important; border:1px solid var(--line-soft) !important;
   border-radius:9px !important; appearance:none !important;
   background-color:var(--surface) !important; color:var(--ink) !important;
-  font:600 11px/1 inherit !important; cursor:pointer;
+  font-family:inherit !important; font-size:11px !important; font-weight:600 !important; line-height:1 !important; cursor:pointer;
   box-shadow:0 1px 2px #00000008 !important;
 }
 .studio-stage>.topbar .locale-switch { position:relative; }
