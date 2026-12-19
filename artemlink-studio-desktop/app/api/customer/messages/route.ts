@@ -10,6 +10,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const customer = await getCustomerSession();
   if (!customer) return NextResponse.json({ error: 'Требуется вход.' }, { status: 401 });
+  const rate = consumeRateLimit(request, `direct-message-read:${customer.id}`, 120, 60 * 1000);
+  if (rate.limited) return NextResponse.json(
+    { error: 'Слишком много запросов к сообщениям. Попробуй позже.' },
+    { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+  );
   const url = new URL(request.url);
   const otherId = url.searchParams.get('with');
   const search = (url.searchParams.get('search') || '').trim().slice(0, 80);
