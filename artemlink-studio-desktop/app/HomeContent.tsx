@@ -1105,7 +1105,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
               <label>{t('search')}<input value={directSearch} onChange={e=>{setDirectSearch(e.target.value);void loadDirectConversations(e.target.value)}} placeholder="Имя или профиль"/></label>
               {directConversations.map(conversation=><button className={activeConversation===conversation.id?'active':''} key={conversation.id} onClick={()=>openDirectConversation(conversation.id)}>
                 {conversation.avatarUrl?<img src={conversation.avatarUrl} alt=""/>:<span>{conversation.name?.slice(0,1)}</span>}
-                <div><b>{conversation.name}</b><small>{conversation.lastBody||'Начать диалог'}</small><small className={conversation.online?'is-online':'is-offline'}>{presenceLabel(conversation)}{conversation.isBlocked?' · Заблокирован':''}</small></div>{conversation.unread>0&&<i>{conversation.unread}</i>}
+                <div><b>{conversation.name}</b><small>{conversation.isBlocked?'Переписка недоступна':conversation.lastBody||'Начать диалог'}</small><small className={conversation.online?'is-online':'is-offline'}>{presenceLabel(conversation)}{conversation.isBlocked?' · Заблокирован':''}</small></div>{conversation.unread>0&&<i>{conversation.unread}</i>}
               </button>)}
               {directConversations.length===0&&<p className="muted">Диалогов пока нет.</p>}
             </aside>
