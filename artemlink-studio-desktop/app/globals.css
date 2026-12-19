@@ -1848,3 +1848,116 @@ html,body{overflow-x:hidden}
  .studio-app .account-quick-balance strong{font-size:23px}
  .studio-app .hero-stream-link,.studio-app .cta-text-link{min-height:44px}
 }
+
+
+/* 0.8.1 — restore the compact studio header, vinyl hero and original controls. */
+@media (min-width: 761px) {
+  .studio-stage>.topbar {
+    width: calc(100% + clamp(36px, 4.8vw, 72px));
+    margin-left: calc(-1 * clamp(18px, 2.4vw, 36px));
+    padding-left: clamp(18px, 2.4vw, 36px);
+    padding-right: clamp(18px, 2.4vw, 36px);
+    border-bottom: 1px solid var(--line-soft) !important;
+  }
+  .studio-stage>.hero {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .studio-stage>.hero:before {
+    content: none !important;
+    display: none !important;
+  }
+  .studio-stage>.hero .hero-art {
+    right: 0 !important;
+    width: 46% !important;
+    max-width: none !important;
+    opacity: 1 !important;
+  }
+  .studio-stage>.hero .hero-disc-position {
+    right: -2% !important;
+    width: min(42vw, 440px) !important;
+  }
+}
+.studio-app .hero-buttons .hero-stream-link {
+  width: auto !important;
+  min-height: 44px;
+  padding: 12px 20px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: #35a7ee !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  animation: none !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+}
+.studio-app .hero-buttons .hero-stream-link:hover {
+  background: #2297df !important;
+  box-shadow: none !important;
+  transform: translateY(-1px);
+}
+.studio-app .hero-buttons .hero-stream-link .live-dot {
+  width: 8px !important;
+  height: 8px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.studio-app .service-tabs {
+  display: flex !important;
+  gap: 8px !important;
+  border: 0 !important;
+  margin: 0 0 20px !important;
+}
+.studio-app .service-tabs button,
+.studio-app .service-tabs button.active {
+  min-height: 42px;
+  padding: 11px 16px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--ink-soft) !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: .02em !important;
+}
+.studio-app .service-tabs button.active {
+  border-color: var(--accent-blue) !important;
+  color: var(--ink) !important;
+}
+.studio-app .service-tabs button:hover {
+  color: var(--ink) !important;
+  border-color: var(--line-soft) !important;
+}
+.studio-app .leaderboard-podium {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: end !important;
+}
+.studio-app .podium-card {
+  width: 100%;
+  max-width: 420px;
+  min-height: 220px !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+.studio-app .leaderboard-podium:has(> .podium-card:only-child) {
+  grid-template-columns: minmax(260px, 420px) !important;
+  justify-content: center !important;
+}
+@media (max-width: 760px) {
+  .studio-app .leaderboard-podium {
+    grid-template-columns: 1fr !important;
+  }
+  .studio-app .leaderboard-podium:has(> .podium-card:only-child) {
+    grid-template-columns: minmax(0, 420px) !important;
+  }
+  .studio-app .podium-card {
+    justify-self: center;
+  }
+  .studio-app .hero-buttons .hero-stream-link {
+    width: auto !important;
+  }
+}
