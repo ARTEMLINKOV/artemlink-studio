@@ -10,6 +10,26 @@ const require = createRequire(import.meta.url);
 const { shouldBlockOwnerRequest } = require("../electron/network-guard.cjs");
 const { getSafeExternalUrl } = require("../electron/external-links.cjs");
 
+const studioCss = fs.readFileSync(path.join(root, "app", "globals.css"), "utf8");
+const visualInvariants = [
+  [".studio-sidebar", "position: sticky !important"],
+  [".studio-sidebar", "overflow-y: auto !important"],
+  [".studio-sidebar.is-open", "display:flex"],
+  [".studio-stage>.topbar", "width: auto !important"],
+  [".hero-buttons .hero-stream-link", "al-live-shimmer"],
+  [".hero-art .disc", "animation:al-spin 1.8s linear infinite!important"],
+  [".hero-art .hero-disc-position", "width:min(55vw,620px)!important"]
+];
+for (const [selector, rule] of visualInvariants) {
+  const index = studioCss.lastIndexOf(selector);
+  if (index < 0 || !studioCss.slice(index, index + 1200).includes(rule)) {
+    throw new Error(`Visual layout invariant is missing: ${selector} / ${rule}`);
+  }
+}
+if (/\.studio-app button\s*,[^{}]*\{[^}]*border-radius:\s*999px\s*!important/s.test(studioCss)) {
+  throw new Error("A blanket pill style is overriding every button in the application.");
+}
+
 for (const url of [
   "https://twitch.tv/artemlink0v",
   "https://www.twitch.tv/artemlink0v",
