@@ -76,13 +76,16 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   const [notificationOpen,setNotificationOpen]=useState(false);
   const [accountMobileOpen,setAccountMobileOpen]=useState(false);
   const [globalNavOpen,setGlobalNavOpen]=useState(false);
-  const [accountTab,setAccountTab]=useState<'profile'|'orders'|'rewards'|'notifications'|'listenings'|'security'|'messages'>('profile');
+  const [accountTab,setAccountTab]=useState<'profile'|'orders'|'rewards'|'notifications'|'listenings'|'security'|'messages'|'friends'>('profile');
   const [directConversations,setDirectConversations]=useState<any[]>([]);
   const [directSearch,setDirectSearch]=useState('');
   const [activeConversation,setActiveConversation]=useState('');
   const [directMessages,setDirectMessages]=useState<any[]>([]);
   const [directDraft,setDirectDraft]=useState('');
   const [publicProfile,setPublicProfile]=useState<any>(null);
+  const [socialData,setSocialData]=useState<any>({friends:[],incoming:[],outgoing:[],people:[],blocks:[],showPresence:true});
+  const [socialSearch,setSocialSearch]=useState('');
+  const [socialNotice,setSocialNotice]=useState('');
   const [profileAvatar,setProfileAvatar]=useState<File|null>(null);
   const [profileCropUrl,setProfileCropUrl]=useState('');
   const [profileCropZoom,setProfileCropZoom]=useState(1);
@@ -370,6 +373,24 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     if(!activeConversation||!directDraft.trim())return;
     const response=await fetch('/api/customer/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({recipientId:activeConversation,body:directDraft})});
     if(response.ok){const data=await response.json();setDirectMessages(data.messages||[]);setDirectDraft('');void loadDirectConversations();}
+  }
+  async function loadSocial(search=socialSearch) {
+    const response=await fetch(`/api/customer/social?search=${encodeURIComponent(search)}`,{cache:'no-store'});
+    if(response.ok)setSocialData(await response.json());
+  }
+  async function doSocialAction(action:string,targetId?:string,showPresence?:boolean) {
+    const response=await fetch('/api/customer/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,targetId,showPresence})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){setSocialNotice(data.error||'Не удалось выполнить действие.');return false;}
+    setSocialNotice('Изменения сохранены.');setSocialData(data);
+    if(publicProfile?.id)void openPublicProfile(publicProfile.id);
+    void loadDirectConversations();return true;
+  }
+  function presenceLabel(person:any) {
+    if(person?.showPresence===false || person?.lastSeen==null)return 'Статус скрыт';
+    if(person?.online)return 'В сети';
+    const minutes=Math.max(1,Math.floor((Date.now()-Number(person.lastSeen))/60000));
+    return `Был(а) в сети ${minutes} мин. назад`;
   }
   async function openPublicProfile(id:string) {
     const response=await fetch(`/api/customer/public/${encodeURIComponent(id)}`,{cache:'no-store'});
@@ -670,6 +691,8 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     if (section === "owner" && ownerAuthenticated) void loadNotificationSettings();
   }, [section, ownerAuthenticated]);
 
+  useEffect(() => { if(section==='client'&&customer&&accountTab==='friends'){void loadSocial();const timer=window.setInterval(()=>void loadSocial(),30000);return()=>window.clearInterval(timer);} },[section,customer?.id,accountTab]);
+  useEffect(() => { if(section!=='client'||accountTab!=='messages'||!activeConversation)return;const refresh=async()=>{const response=await fetch(`/api/customer/messages?with=${encodeURIComponent(activeConversation)}`,{cache:'no-store'});if(response.ok){const data=await response.json();setDirectMessages(data.messages||[]);void loadDirectConversations();}};void refresh();const timer=window.setInterval(refresh,5000);return()=>window.clearInterval(timer); },[section,accountTab,activeConversation]);
   useEffect(() => { if (!viewContract?.versionHash) return; setSignatureDrawn(false); const canvas=signatureCanvasRef.current; if(canvas){const ctx=canvas.getContext("2d");ctx?.clearRect(0,0,canvas.width,canvas.height);} }, [viewContract?.versionHash]);
   useEffect(() => {
     if (!customer) return;
@@ -812,6 +835,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             <button className={section==="home"?"active":""} onClick={()=>{setSection("home");setGlobalNavOpen(false);}}><span>⌂</span>Главная</button>
             <button className={section==="client"&&accountTab==="profile"?"active":""} onClick={()=>{setSection("client");setAccountTab("profile");setGlobalNavOpen(false);}}><span>◉</span>Мой профиль</button>
             <button className={section==="client"&&accountTab==="messages"?"active":""} onClick={()=>{setSection("client");setAccountTab("messages");setGlobalNavOpen(false);void loadDirectConversations();}}><span>✉</span>Сообщения</button>
+            <button className={section==="client"&&accountTab==="friends"?"active":""} onClick={()=>{setSection("client");setAccountTab("friends");setGlobalNavOpen(false);void loadSocial();}}><span>♧</span>Друзья</button>
             <button className={section==="client"&&accountTab==="listenings"?"active":""} onClick={()=>{setSection("client");setAccountTab("listenings");setGlobalNavOpen(false);void loadCustomerStreamSubmissions();}}><span>♫</span>Мои прослушки</button>
             <button className={section==="client"&&accountTab==="orders"?"active":""} onClick={()=>{setSection("client");setAccountTab("orders");setGlobalNavOpen(false);}}><span>▣</span>Мои заказы</button>
             <button className={section==="distribution"?"active":""} onClick={()=>{setSection("distribution");setGlobalNavOpen(false);}}><span>◇</span>Дистрибуция</button>
@@ -1003,6 +1027,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             <button className={accountTab==='profile'?'active':''} onClick={()=>setAccountTab('profile')}>{t('profile')}</button>
             <button className={accountTab==='security'?'active':''} onClick={()=>setAccountTab('security')}>{t('security')}</button>
             <button className={accountTab==='messages'?'active':''} onClick={()=>{setAccountTab('messages');void loadDirectConversations();}}>{t('messages')}</button>
+            <button className={accountTab==='friends'?'active':''} onClick={()=>{setAccountTab('friends');void loadSocial();}}>Друзья</button>
           </div>
           {accountTab==='profile'&&<>
           <div className="customer-profile-card" id="account-profile"><div className="customer-avatar">{customer.avatarUrl?<img src={customer.avatarUrl} alt="Аватар профиля"/>:<span>{customer.name.trim().slice(0,1).toUpperCase()}</span>}</div><div className="customer-profile-fields"><div><b>{customer.name}</b><small>{customer.email}</small></div><label>Имя в профиле<input value={profileName} maxLength={60} onChange={e=>setProfileName(e.target.value)}/></label><label>О себе<textarea value={profileBio} maxLength={240} rows={3} onChange={e=>setProfileBio(e.target.value)}/></label><label>Аватар · PNG, JPG или WebP<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileAvatar(e.target.files?.[0]||null)}/></label><div className="displayed-rewards"><span>Показывать награды</span>{(customerRewards?.achievements||[]).filter((a:any)=>a.claimed).map((a:any)=><label key={a.id}><input type="checkbox" checked={displayedRewards.includes(a.id)} onChange={e=>setDisplayedRewards(v=>e.target.checked?[...v,a.id]:v.filter(id=>id!==a.id))}/>{a.title}</label>)}</div><div className="customer-profile-actions"><button className="primary-btn" disabled={profileBusy||profileName.trim().length<2} onClick={()=>saveCustomerProfile()}>{profileBusy?'Сохраняем…':'Сохранить профиль'}</button><button className="outline-btn" onClick={customerLogout}>Выйти</button></div></div></div>
@@ -1057,17 +1082,34 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             {customerSecurityMessage&&<p className="notice">{customerSecurityMessage}</p>}
           </section>
           </>}
+          {accountTab==='friends'&&<section className="orders-panel social-friends-panel">
+            <div className="orders-title"><h2>ДРУЗЬЯ И ЗНАКОМСТВА</h2><button className="outline-btn" onClick={()=>loadSocial()}>Обновить</button></div>
+            <label>Найти пользователя<input value={socialSearch} onChange={e=>{setSocialSearch(e.target.value);void loadSocial(e.target.value);}} placeholder="Имя или e-mail"/></label>
+            <label className="social-privacy-toggle"><input type="checkbox" checked={socialData.showPresence!==false} onChange={e=>void doSocialAction('set_privacy',undefined,e.target.checked)}/> Показывать другим, когда я в сети и время последней активности</label>
+            {socialNotice&&<p className="notice">{socialNotice}</p>}
+            <h3>Входящие заявки · {socialData.incoming?.length||0}</h3>
+            {(socialData.incoming||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span>Хочет добавить тебя в друзья</span><button className="primary-btn" onClick={()=>doSocialAction('accept_request',person.id)}>Принять</button><button className="outline-btn" onClick={()=>doSocialAction('decline_request',person.id)}>Отклонить</button></div>)}
+            <h3>Мои друзья · {socialData.friends?.length||0}</h3>
+            {(socialData.friends||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span className={person.online?'is-online':'is-offline'}>{presenceLabel(person)}</span><button className="outline-btn" onClick={()=>{setAccountTab('messages');setActiveConversation(person.id);void openDirectConversation(person.id);}}>Написать</button><button className="outline-btn" onClick={()=>doSocialAction('remove_friend',person.id)}>Удалить</button></div>)}
+            {(!socialData.friends||socialData.friends.length===0)&&<p className="muted">Пока нет друзей. Найди пользователей ниже или открой чей-нибудь профиль.</p>}
+            <h3>Найти людей</h3>
+            {(socialData.people||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span className={person.online?'is-online':'is-offline'}>{presenceLabel(person)}</span><button className="outline-btn" onClick={()=>openPublicProfile(person.id)}>Профиль</button><button className="primary-btn" onClick={()=>doSocialAction('friend_request',person.id)}>Добавить</button></div>)}
+            <h3>Отправленные заявки · {socialData.outgoing?.length||0}</h3>
+            {(socialData.outgoing||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span>Ожидает ответа</span><button className="outline-btn" onClick={()=>doSocialAction('decline_request',person.id)}>Отменить</button></div>)}
+            <h3>Заблокированные</h3>
+            {(socialData.blocks||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span>Не может писать тебе</span><button className="outline-btn" onClick={()=>doSocialAction('unblock',person.id)}>Разблокировать</button></div>)}
+          </section>}
           {accountTab==='messages'&&<div className="direct-messenger">
             <aside className="direct-conversations">
               <label>{t('search')}<input value={directSearch} onChange={e=>{setDirectSearch(e.target.value);void loadDirectConversations(e.target.value)}} placeholder="Имя или профиль"/></label>
               {directConversations.map(conversation=><button className={activeConversation===conversation.id?'active':''} key={conversation.id} onClick={()=>openDirectConversation(conversation.id)}>
                 {conversation.avatarUrl?<img src={conversation.avatarUrl} alt=""/>:<span>{conversation.name?.slice(0,1)}</span>}
-                <div><b>{conversation.name}</b><small>{conversation.lastBody||'Начать диалог'}</small></div>{conversation.unread>0&&<i>{conversation.unread}</i>}
+                <div><b>{conversation.name}</b><small>{conversation.lastBody||'Начать диалог'}</small><small className={conversation.online?'is-online':'is-offline'}>{presenceLabel(conversation)}{conversation.isBlocked?' · Заблокирован':''}</small></div>{conversation.unread>0&&<i>{conversation.unread}</i>}
               </button>)}
               {directConversations.length===0&&<p className="muted">Диалогов пока нет.</p>}
             </aside>
             <section className="direct-thread">
-              {activeConversation?<><div className="direct-thread-log">{directMessages.map(message=><article className={message.senderId===customer.id?'mine':'theirs'} key={message.id}>{message.body}</article>)}</div><div className="direct-compose"><input value={directDraft} onChange={e=>setDirectDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')sendDirectMessage();}} placeholder="Сообщение…"/><button className="primary-btn" onClick={sendDirectMessage}>Отправить</button></div></>:<p className="muted">Выбери диалог слева или открой профиль пользователя.</p>}
+              {activeConversation?<><div className="direct-thread-log">{directMessages.map(message=><article className={message.senderId===customer.id?'mine':'theirs'} key={message.id}><span>{message.body}</span>{message.senderId===customer.id&&<small className="message-read-state">{message.readAt?'Прочитано':'Отправлено'}{message.readAt?' · '+new Date(message.readAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</small>}</article>)}</div><div className="direct-compose"><input value={directDraft} onChange={e=>setDirectDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')sendDirectMessage();}} placeholder="Сообщение…"/><button className="primary-btn" onClick={sendDirectMessage}>Отправить</button></div></>:<p className="muted">Выбери диалог слева или открой профиль пользователя.</p>}
             </section>
           </div>}
           {accountTab==='notifications'&&<div className="orders-panel notification-inbox" id="account-notifications">
@@ -1190,7 +1232,13 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
 
       {contractOpen && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setContractOpen(false)}><CloseIcon /></button><div className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</div><h2>УСЛОВИЯ ЗАКАЗА</h2><p>Это пока не готовый к подписанию юридический документ. После выбора применимого права подготовим отдельный договор между двумя физическими лицами.</p><div className="contract-preview"><b>Заказчик:</b> {name}<br/><b>Исполнитель:</b> Артём (ФИО и данные будут добавлены)<br/><b>Страна заказчика:</b> {country}<br/><b>Услуга:</b> {service}<br/><b>Проект:</b> {track}<br/><b>Описание:</b> {brief || "Не указано"}<br/><b>Цена и срок:</b> согласуются отдельно до заключения договора.</div><label className="check"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Я понимаю, что это предварительный просмотр, а не подписание договора.</label><button className="primary-btn" disabled={!accepted} onClick={()=>{setContractOpen(false);setNotice("Данные сохранены только в демонстрации. Подписание будет включено после реализации юридического модуля.");}}>Подтвердить ознакомление</button></div></div>}
 
-      {publicProfile&&<div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}><section className="modal public-profile-modal"><button className="modal-close" onClick={()=>setPublicProfile(null)}>×</button><div className="public-profile-head">{publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}<div><span className="eyebrow">{t('publicProfile')}</span><h2>{publicProfile.name}</h2><small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?t('online'):t('offline')}</small></div></div>{publicProfile.bio&&<p>{publicProfile.bio}</p>}<div className="public-profile-stats"><div><b>{publicProfile.points||0}</b><span>SP</span></div><div><b>{publicProfile.submitted||0}</b><span>Треки</span></div><div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div><div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div></div>{publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}>🏆 {reward.title}</span>)}</div>}<button className="primary-btn" onClick={()=>{if(customer){setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);}setPublicProfile(null);}}>{t('sendMessage')}</button></section></div>}
+      {publicProfile&&<div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}><section className="modal public-profile-modal"><button className="modal-close" onClick={()=>setPublicProfile(null)}>×</button><div className="public-profile-head">{publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}<div><span className="eyebrow">{t('publicProfile')}</span><h2>{publicProfile.name}</h2><small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?'В сети':presenceLabel(publicProfile)}</small></div></div>{publicProfile.bio&&<p>{publicProfile.bio}</p>}<div className="public-profile-stats"><div><b>{publicProfile.points||0}</b><span>SP</span></div><div><b>{publicProfile.submitted||0}</b><span>Треки</span></div><div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div><div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div></div>{publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}>🏆 {reward.title}</span>)}</div>}
+        {customer&&customer.id!==publicProfile.id&&<div className="public-profile-social-actions">{publicProfile.blockedByThem?<p className="muted">Этот пользователь ограничил взаимодействие с тобой.</>:publicProfile.blockedByMe?<button className="outline-btn" onClick={()=>doSocialAction('unblock',publicProfile.id)}>Разблокировать</button>:<>
+          <button className="outline-btn" disabled={publicProfile.friendStatus==='outgoing'} onClick={()=>doSocialAction(publicProfile.friendStatus==='friends'?'remove_friend':publicProfile.friendStatus==='incoming'?'accept_request':'friend_request',publicProfile.id)}>{publicProfile.friendStatus==='friends'?'Удалить из друзей':publicProfile.friendStatus==='incoming'?'Принять заявку':publicProfile.friendStatus==='outgoing'?'Заявка отправлена':'Добавить в друзья'}</button>
+          <button className="outline-btn" onClick={()=>doSocialAction('block',publicProfile.id)}>Заблокировать</button>
+          <button className="primary-btn" onClick={()=>{setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);setPublicProfile(null);}}>{t('sendMessage')}</button>
+        </>}</div>}
+      </section></div>}
 
       {profileCropUrl&&<div className="modal-backdrop avatar-crop-backdrop" onClick={event=>{if(event.target===event.currentTarget)closeAvatarCrop();}}><section className="modal avatar-crop-modal"><button className="modal-close" onClick={closeAvatarCrop} aria-label="Закрыть">×</button><span className="eyebrow">ПРОФИЛЬ / АВАТАР</span><h2>Кадрирование</h2><p>Перетащи изображение, чтобы выбрать область. Увеличь его, если нужно.</p><canvas ref={cropCanvasRef} width={280} height={280} className="avatar-crop-canvas" onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);cropDragRef.current={x:event.clientX,y:event.clientY,offsetX:profileCropOffset.x,offsetY:profileCropOffset.y};}} onPointerMove={event=>{const drag=cropDragRef.current;if(drag)setProfileCropOffset({x:Math.max(-250,Math.min(250,drag.offsetX+event.clientX-drag.x)),y:Math.max(-250,Math.min(250,drag.offsetY+event.clientY-drag.y))});}} onPointerUp={()=>{cropDragRef.current=null;}} onPointerCancel={()=>{cropDragRef.current=null;}} aria-label="Область кадрирования аватара"/><label className="avatar-crop-zoom">МАСШТАБ<input type="range" min="1" max="3" step=".01" value={profileCropZoom} onChange={event=>setProfileCropZoom(Number(event.target.value))}/></label><div className="customer-profile-actions"><button className="outline-btn" onClick={closeAvatarCrop}>Отмена</button><button className="primary-btn" disabled={profileBusy} onClick={applyAvatarCrop}>{profileBusy?'Сохраняем…':'Кадрировать и сохранить'}</button></div></section></div>}
 
