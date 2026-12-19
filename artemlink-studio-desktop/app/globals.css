@@ -1899,6 +1899,7 @@ html,body{overflow-x:clip}
 /* Let the header rule reach both edges of the content stage, not stop at its inner padding. */
 @media (min-width: 681px) {
   .studio-stage>.topbar {
+    width: auto !important;
     margin-left: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
     margin-right: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
     padding-left: clamp(18px, 2.4vw, 36px) !important;
@@ -1907,6 +1908,7 @@ html,body{overflow-x:clip}
 }
 @media (max-width: 680px) {
   .studio-stage>.topbar {
+    width: auto !important;
     margin-left: -14px !important;
     margin-right: -14px !important;
     padding-left: 14px !important;
