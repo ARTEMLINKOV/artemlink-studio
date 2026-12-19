@@ -813,6 +813,7 @@ export async function listDirectConversations(customerId:string, search='') {
 }
 export async function listDirectMessages(customerId:string,otherId:string) {
   const db=await getDb();
+  if(one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',[customerId,otherId,otherId,customerId]))return [];
   db.run('UPDATE direct_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',[new Date().toISOString(),otherId,customerId]);
   if(db.getRowsModified()>0) persist(db);
   return many<any>(db,`SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt,read_at AS readAt FROM direct_messages
