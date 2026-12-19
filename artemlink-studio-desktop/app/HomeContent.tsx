@@ -1100,6 +1100,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           </>}
         </>}
         </div>
+        </div>
       </section>}
 
       {section === "owner" && <section className="workspace">
