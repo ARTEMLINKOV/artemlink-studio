@@ -1618,7 +1618,7 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .account-signout{margin-top:auto;border-top:1px solid var(--line-soft);border-radius:0;padding-top:15px}
 .app-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .account-dashboard{margin:0 0 14px!important;max-width:1020px!important}
-.account-profile-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.9fr);align-items:center;gap:22px;min-height:263px;padding:28px 30px;border:1px solid var(--line-soft);border-radius:14px;background:linear-gradient(112deg,var(--surface) 30%,color-mix(in srgb,var(--surface) 66%,#343a3b) 100%);box-shadow:var(--shadow-soft)}
+.account-profile-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.9fr);align-items:center;gap:22px;min-height:263px;padding:28px 30px;border:1px solid var(--line-soft);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-soft)}
 .account-profile-identity{position:relative;z-index:1;display:flex;align-items:center;gap:20px;min-width:0}
 .account-workspace>.account-tabs{display:none}
 .account-detail-back{display:none}
@@ -1844,3 +1844,18 @@ main{background:var(--page)!important;color:var(--ink)!important}
   .account-status{font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.account-sidebar{transition:none!important}}
+.account-award img,.reward-count img,.profile-trophy img{width:100%;height:100%;object-fit:contain;border-radius:0}
+.reward-count img{border-radius:0}
+.profile-trophy img{width:24px;height:24px}
+
+/* Square interface controls: inputs and buttons are intentionally strict, not pill-shaped. */
+button,input,select,textarea,
+.primary-btn,.outline-btn,.text-link,.account-link,.country-btn,.theme-header,.notification-bell,
+.locale-switch select,.account-nav-group button,.account-signout,.account-bottom-nav button,
+.account-card-head button,.account-edit-profile,.account-support-banner,.account-detail-back,
+.stream-payment-controls select,.stream-payment-controls .theme-toggle,.sv-theme-toggle,
+.service-card,.sample-card,.modal,.support-widget,.customer-auth-card,.customer-security-card,
+.customer-profile-card,.rewards-panel,.customer-order,.customer-notification,.orders-panel,
+.account-card,.account-profile-hero,.account-sidebar,.account-next-reward,.account-status{
+  border-radius:0!important
+}
