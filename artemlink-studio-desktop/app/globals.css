@@ -1821,9 +1821,11 @@ html,body{overflow-x:hidden}
 .studio-app .hero-disc-position{background:transparent!important}
 .studio-app .account-workspace,.studio-app .account-layout,.studio-app .account-main-content{margin-left:auto;margin-right:auto}
 .studio-app .account-main-content{width:100%;max-width:var(--page-width)}
-.studio-app .account-overview{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:stretch;gap:16px}
-.studio-app .account-overview-copy{min-width:0}
-.studio-app .account-overview-side{display:grid;grid-template-rows:1fr 1fr;gap:10px;z-index:2}
+.studio-app .account-overview{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 230px;grid-template-rows:auto auto;align-items:stretch;gap:16px}
+.studio-app .account-overview-copy{grid-column:1;grid-row:1;min-width:0}
+.studio-app .account-overview-vinyl{position:absolute;right:250px;top:8px;bottom:8px;pointer-events:none}
+.studio-app .account-overview-rewards{grid-column:1;grid-row:2}
+.studio-app .account-overview-side{grid-column:2;grid-row:1 / span 2;display:grid;grid-template-rows:1fr 1fr;gap:10px;z-index:2}
 .studio-app .account-quick-balance,.studio-app .account-quick-achievements{display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0;padding:15px;border:1px solid var(--line-soft);border-radius:13px;background:var(--surface-soft)}
 .studio-app .account-quick-balance>span,.studio-app .account-quick-achievements>span{font-size:9px;letter-spacing:.12em;color:var(--muted-ink);font-weight:800}
 .studio-app .account-quick-balance strong{font-size:28px;letter-spacing:-.05em;color:var(--ink)}
