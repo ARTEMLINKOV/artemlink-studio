@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { backupSqliteBeforeWrite } from './database-backup';
 
 export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён' | 'В очереди' | 'В эфире' | 'Прослушан' | 'Отклонён';
 export type Upload = { id: string; orderId: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
@@ -132,36 +133,9 @@ async function getDb(): Promise<Database> {
   })().catch(error => { dbPromise = null; throw error; });
   return dbPromise;
 }
-function backupDatabaseBeforeWrite() {
-  if (!fs.existsSync(dbFile)) return;
-  try {
-    const header = Buffer.alloc(16);
-    const fd = fs.openSync(dbFile, 'r');
-    try { fs.readSync(fd, header, 0, header.length, 0); } finally { fs.closeSync(fd); }
-    if (header.toString('binary') !== 'SQLite format 3\0') return;
-
-    const backupDir = path.join(dataDir, 'backups');
-    fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-    try { fs.chmodSync(backupDir, 0o700); } catch {}
-    const backupName = `studio-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}-${crypto.randomBytes(3).toString('hex')}.sqlite`;
-    const backupPath = path.join(backupDir, backupName);
-    fs.copyFileSync(dbFile, backupPath, fs.constants.COPYFILE_EXCL);
-    try { fs.chmodSync(backupPath, 0o600); } catch {}
-
-    const backups = fs.readdirSync(backupDir)
-      .filter(name => /^studio-.*\.sqlite$/.test(name))
-      .map(name => ({ name, mtime: fs.statSync(path.join(backupDir, name)).mtimeMs }))
-      .sort((a, b) => b.mtime - a.mtime);
-    for (const stale of backups.slice(10)) fs.rmSync(path.join(backupDir, stale.name), { force: true });
-  } catch (error) {
-    // A backup failure must be visible, but must not silently block the user's write.
-    console.error('[database-backup] Could not create a rolling backup:', error);
-  }
-}
-
 function persist(db: Database) {
   const bytes = Buffer.from(db.export());
-  backupDatabaseBeforeWrite();
+  backupSqliteBeforeWrite(dbFile, 'studio');
   const tmp = `${dbFile}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, bytes, { mode: 0o600 });
   try { fs.chmodSync(tmp, 0o600); } catch {}
