@@ -246,6 +246,22 @@ const secondCustomer = await request("/api/customer/register", {
 expectStatus(secondCustomer, 200, "Second customer registration");
 const deniedDownload = await request(`/api/files/${uploadedFileId}`, { cookie: secondCustomer.cookie });
 expectStatus(deniedDownload, 403, "Customer cannot download another customer's file");
+const customerIdA=(await request("/api/customer/me",{cookie:customerCookie})).data.customer.id;
+const customerIdB=(await request("/api/customer/me",{cookie:secondCustomer.cookie})).data.customer.id;
+const friendAsk=await request("/api/customer/social",{method:"POST",cookie:customerCookie,body:{action:"friend_request",targetId:customerIdB}});
+expectStatus(friendAsk,200,"Friend request");
+const friendAccept=await request("/api/customer/social",{method:"POST",cookie:secondCustomer.cookie,body:{action:"accept_request",targetId:customerIdA}});
+expectStatus(friendAccept,200,"Accept friend request");
+const dm=await request("/api/customer/messages",{method:"POST",cookie:customerCookie,body:{recipientId:customerIdB,body:"Read receipt test"}});
+expectStatus(dm,200,"Direct message");
+const readDm=await request(`/api/customer/messages?with=${encodeURIComponent(customerIdA)}`,{cookie:secondCustomer.cookie});
+expectStatus(readDm,200,"Read direct message");
+assert.ok(readDm.data.messages.at(-1).readAt,"Message read timestamp");
+const block=await request("/api/customer/social",{method:"POST",cookie:customerCookie,body:{action:"block",targetId:customerIdB}});
+expectStatus(block,200,"Block customer");
+const blockedDm=await request("/api/customer/messages",{method:"POST",cookie:secondCustomer.cookie,body:{recipientId:customerIdA,body:"Blocked message"}});
+expectStatus(blockedDm,400,"Blocked direct message rejected");
+
 
 const ownerOrderList = await request("/api/orders", { cookie: ownerCookie });
 expectStatus(ownerOrderList, 200, "Owner sees created order");
