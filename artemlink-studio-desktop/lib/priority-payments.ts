@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { backupSqliteBeforeWrite } from './database-backup';
 
 export type PriorityPayment = {
   id: string;
@@ -25,6 +26,7 @@ const dbFile = path.join(dataDir, 'priority-payments.sqlite');
 let dbPromise: Promise<Database> | null = null;
 
 function persist(db: Database) {
+  backupSqliteBeforeWrite(dbFile, 'priority-payments');
   const tmp = `${dbFile}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, Buffer.from(db.export()), { mode: 0o600 });
   try { fs.chmodSync(tmp, 0o600); } catch {}
