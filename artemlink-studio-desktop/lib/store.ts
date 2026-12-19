@@ -805,7 +805,7 @@ export async function listDirectConversations(customerId:string, search='') {
     (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastBody,
     (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastAt,
     (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) AS unread,
-    p.last_seen AS lastSeen,CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
+    p.last_seen AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
     CASE WHEN EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?)) THEN 1 ELSE 0 END AS isBlocked
     FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
     WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name LIMIT 100`,
@@ -832,7 +832,7 @@ export async function sendDirectMessage(senderId:string,recipientId:string,body:
 
 export async function getCustomerSocialData(customerId:string, search='') {
   const db=await getDb();
-  const friends=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,p.last_seen AS lastSeen,
+  const friends=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,p.last_seen AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,
     CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online
     FROM customer_friendships f JOIN customers c ON c.id=CASE WHEN f.requester_id=? THEN f.recipient_id ELSE f.requester_id END
     LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
@@ -842,11 +842,14 @@ export async function getCustomerSocialData(customerId:string, search='') {
     FROM customer_friendships f JOIN customers c ON c.id=f.requester_id WHERE f.recipient_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100`,[customerId]);
   const outgoing=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,f.created_at AS createdAt
     FROM customer_friendships f JOIN customers c ON c.id=f.recipient_id WHERE f.requester_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100`,[customerId]);
-  const people=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,p.last_seen AS lastSeen,
-    CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online
+  const people=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,p.last_seen AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,
+    CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
+    CASE WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='accepted' AND ((f.requester_id=? AND f.recipient_id=c.id) OR (f.requester_id=c.id AND f.recipient_id=?))) THEN 'friends'
+         WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='pending' AND f.requester_id=? AND f.recipient_id=c.id) THEN 'outgoing'
+         WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='pending' AND f.requester_id=c.id AND f.recipient_id=?) THEN 'incoming' ELSE 'none' END AS friendStatus
     FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
     WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) AND NOT EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))
-    ORDER BY c.name LIMIT 50`,[Date.now()-90_000,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`,customerId,customerId]);
+    ORDER BY c.name LIMIT 50`,[Date.now()-90_000,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`,customerId,customerId]);
   const showPresence=one<any>(db,'SELECT show_presence AS visible FROM customer_social_settings WHERE customer_id=?',[customerId])?.visible!==0;
   const blocks=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,b.created_at AS createdAt FROM customer_blocks b JOIN customers c ON c.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200`,[customerId]);
   return {friends,incoming,outgoing,people,blocks,showPresence};
