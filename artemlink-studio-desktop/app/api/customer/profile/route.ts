@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { getCustomerSession, isSameOriginRequest } from '../../../../lib/auth';
-import { updateCustomerProfile } from '../../../../lib/store';
+import { updateCustomerProfile, getCustomerAvatar } from '../../../../lib/store';
 import { readBoundedFormData } from '../../../../lib/request-body';
 import { consumeRateLimit } from '../../../../lib/rate-limit';
 
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   const displayedRewards = String(form.get('displayedRewards') || '').trim();
   if (name.length < 2 || name.length > 60) return NextResponse.json({ error: 'Имя должно содержать от 2 до 60 символов.' }, { status: 400 });
   const avatar = form.get('avatar');
+  const previousAvatar = avatar instanceof File && avatar.size ? await getCustomerAvatar(customer.id) : null;
   let avatarPath: string | undefined;
   if (avatar instanceof File && avatar.size) {
     if (avatar.size > 2 * 1024 * 1024) return NextResponse.json({ error: 'Аватар должен быть не больше 2 МБ.' }, { status: 413 });
@@ -38,6 +39,21 @@ export async function POST(request: Request) {
     avatarPath = path.join(root, customer.id + '-' + crypto.randomUUID() + ext);
     await fs.writeFile(avatarPath, bytes, { flag: 'wx', mode: 0o600 });
   }
-  const updated = await updateCustomerProfile(customer.id, name, avatarPath, bio, displayedRewards);
+  let updated;
+  try {
+    updated = await updateCustomerProfile(customer.id, name, avatarPath, bio, displayedRewards);
+  } catch (error) {
+    if (avatarPath) await fs.rm(avatarPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+  if (!updated) {
+    if (avatarPath) await fs.rm(avatarPath, { force: true }).catch(() => undefined);
+    return NextResponse.json({ error: 'Не удалось сохранить профиль.' }, { status: 500 });
+  }
+  if (avatarPath && previousAvatar?.avatarPath && previousAvatar.avatarPath !== avatarPath) {
+    await fs.rm(previousAvatar.avatarPath, { force: true }).catch(error => {
+      console.error('[profile-avatar] Could not remove replaced avatar:', error);
+    });
+  }
   return NextResponse.json({ ok: true, customer: updated });
 }
