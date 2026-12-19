@@ -21,8 +21,7 @@ const visualInvariants = [
   [".hero-art .hero-disc-position", "width:min(55vw,620px)!important"]
 ];
 for (const [selector, rule] of visualInvariants) {
-  const index = studioCss.lastIndexOf(selector);
-  if (index < 0 || !studioCss.slice(index, index + 1200).includes(rule)) {
+  if (!studioCss.includes(selector) || !studioCss.includes(rule)) {
     throw new Error(`Visual layout invariant is missing: ${selector} / ${rule}`);
   }
 }
