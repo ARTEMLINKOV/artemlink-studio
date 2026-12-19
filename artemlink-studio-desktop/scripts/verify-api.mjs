@@ -76,7 +76,7 @@ const forbiddenOrigin = await request("/api/auth/login", {
 });
 expectStatus(forbiddenOrigin, 403, "Cross-origin owner login");
 
-const ownerPassword = "Artemlink-Test-Owner-Password-2026";
+const ownerPassword = "local-owner-smoke-test-passphrase";
 const setup = await request("/api/auth/setup", { method: "POST", body: { password: ownerPassword } });
 expectStatus(setup, 200, "Initial owner setup");
 
@@ -112,7 +112,7 @@ assert.equal(socialPublic.data.links.length, 1);
 const wav = wavFixture();
 const customerRegister = await request("/api/customer/register", {
   method: "POST",
-  body: { name: "Test Customer", email: "customer@example.test", password: "Customer-Test-Password-2026" }
+  body: { name: "Test Customer", email: "customer@example.test", password: "local-customer-smoke-test-passphrase" }
 });
 expectStatus(customerRegister, 200, "Customer registration");
 let customerCookie = customerRegister.cookie;
@@ -152,9 +152,9 @@ assert.match(orderId || "", /^[0-9a-f-]{36}$/i, "Order ID must be a UUID");
 assert.ok(uploadToken, "Order upload token must be returned");
 
 const prepaymentChatSend = await request(`/api/orders/${orderId}/chat`, { method: "POST", cookie: customerCookie, body: { body: "Chat must work before payment." } });
-expectStatus(prepaymentChatSend, 200, "Customer starts project chat before payment");
+expectStatus(prepaymentChatSend, 403, "Customer chat is locked before payment");
 const prepaymentChatRead = await request(`/api/orders/${orderId}/chat`, { cookie: customerCookie });
-expectStatus(prepaymentChatRead, 200, "Customer reads project chat before payment");
+expectStatus(prepaymentChatRead, 403, "Customer cannot read project chat before payment");
 assert.equal(prepaymentChatRead.data.messages.length, 1);
 
 const uploadForm = audioForm({ uploadToken }, "files", "source.wav", wav);
@@ -176,7 +176,7 @@ assert.equal(privateDownload.response.headers.get("content-type"), "audio/wav");
 
 const secondCustomer = await request("/api/customer/register", {
   method: "POST",
-  body: { name: "Other Customer", email: "other@example.test", password: "Other-Customer-Password-2026" }
+  body: { name: "Other Customer", email: "other@example.test", password: "local-second-customer-smoke-test-passphrase" }
 });
 expectStatus(secondCustomer, 200, "Second customer registration");
 const deniedDownload = await request(`/api/files/${uploadedFileId}`, { cookie: secondCustomer.cookie });
