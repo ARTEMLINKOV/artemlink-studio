@@ -1414,7 +1414,10 @@ html,body{overflow-x:clip}
 .hero-art .disc{animation:al-spin 8s linear infinite!important}
 .hero-art .disc:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(transparent 0 12%,#ffffff38 17%,transparent 23% 62%,#ffffff24 67%,transparent 73%)}
 .hero-buttons{justify-content:center!important;align-items:center!important}
-.hero-buttons .hero-stream-link{width:auto;padding:13px 24px;border-radius:999px;background:linear-gradient(120deg,#e5484d,#9146ff);color:#fff!important;animation:al-pulse 2s ease-out infinite}
+.hero-buttons .hero-stream-link{width:auto;padding:13px 24px;border-radius:999px;background:linear-gradient(110deg,#e5484d 0%,#a34cf0 30%,#e5484d 58%,#9146ff 82%,#e5484d 100%);background-size:220% 100%;color:#fff!important;animation:al-live-shimmer 3.2s ease-in-out infinite,al-pulse 2.4s ease-out infinite;position:relative;isolation:isolate;overflow:hidden}
+.hero-stream-link:before{content:"";position:absolute;inset:-40% auto -40% -45%;width:35%;background:linear-gradient(90deg,transparent,#ffffff75,transparent);transform:skewX(-22deg);animation:al-live-sweep 3.2s ease-in-out infinite;z-index:-1;pointer-events:none}
+@keyframes al-live-shimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes al-live-sweep{0%,35%{left:-45%}75%,100%{left:130%}}
 .hero-buttons .hero-stream-link .live-dot{background:#fff}
 @keyframes al-pulse{0%{box-shadow:0 0 0 0 #e5484d88}100%{box-shadow:0 0 0 14px #e5484d00}}
 .stream-page:before{content:none;display:none}
