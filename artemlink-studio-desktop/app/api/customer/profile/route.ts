@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   const customer = await getCustomerSession();
   if (!customer) return NextResponse.json({ error: 'Войди в личный кабинет.' }, { status: 401 });
-  const rate = consumeRateLimit(request, 'customer-profile-update', 10, 3600000);
+  const rate = consumeRateLimit(request, `customer-profile-update:${customer.id}`, 10, 3600000);
   if (rate.limited) return NextResponse.json({ error: 'Слишком много изменений профиля.' }, { status: 429 });
   const parsed = await readBoundedFormData(request, 3 * 1024 * 1024);
   if (parsed.tooLarge || !parsed.formData) return NextResponse.json({ error: 'Максимальный размер аватара - 2 МБ.' }, { status: 413 });
