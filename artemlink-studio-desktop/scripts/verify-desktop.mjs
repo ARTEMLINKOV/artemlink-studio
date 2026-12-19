@@ -8,6 +8,23 @@ import { createRequire } from "node:module";
 const root = process.cwd();
 const require = createRequire(import.meta.url);
 const { shouldBlockOwnerRequest } = require("../electron/network-guard.cjs");
+const { getSafeExternalUrl } = require("../electron/external-links.cjs");
+
+for (const url of [
+  "https://twitch.tv/artemlink0v",
+  "https://www.twitch.tv/artemlink0v",
+  "https://www.youtube.com/@artemlink"
+]) {
+  if (!getSafeExternalUrl(url)) throw new Error(`Trusted external link was rejected: ${url}`);
+}
+for (const url of [
+  "http://twitch.tv/artemlink0v",
+  "https://twitch.tv.evil.example/artemlink0v",
+  "https://user:password@twitch.tv/artemlink0v",
+  "javascript:alert(1)"
+]) {
+  if (getSafeExternalUrl(url)) throw new Error(`Unsafe external link was allowed: ${url}`);
+}
 
 const ownerRouteCases = [
   ["/api/auth/setup", "POST"],
