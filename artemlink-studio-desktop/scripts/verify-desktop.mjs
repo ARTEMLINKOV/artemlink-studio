@@ -8,6 +8,203 @@ import { createRequire } from "node:module";
 const root = process.cwd();
 const require = createRequire(import.meta.url);
 const { shouldBlockOwnerRequest } = require("../electron/network-guard.cjs");
+const { getSafeExternalUrl } = require("../electron/external-links.cjs");
+
+const studioCss = fs.readFileSync(path.join(root, "app", "globals.css"), "utf8");
+
+// Parse actual CSS rule blocks (including rules nested inside @media) so a
+// declaration in an unrelated selector can never satisfy a visual invariant.
+function findCssBlockEnd(source, openIndex) {
+  let depth = 1;
+  let quote = "";
+  for (let i = openIndex + 1; i < source.length; i += 1) {
+    const char = source[i];
+    if (quote) {
+      if (char === "\\") { i += 1; continue; }
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char === "/" && source[i + 1] === "*") {
+      const commentEnd = source.indexOf("*/", i + 2);
+      if (commentEnd < 0) throw new Error("Unterminated CSS comment.");
+      i = commentEnd + 1;
+      continue;
+    }
+    if (char === "{") depth += 1;
+    if (char === "}" && --depth === 0) return i;
+  }
+  throw new Error("Unterminated CSS block.");
+}
+
+function findNextCssBrace(source, from, end = source.length) {
+  let quote = "";
+  let parens = 0;
+  let brackets = 0;
+  for (let i = from; i < end; i += 1) {
+    const char = source[i];
+    if (quote) {
+      if (char === "\\") { i += 1; continue; }
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char === "/" && source[i + 1] === "*") {
+      const commentEnd = source.indexOf("*/", i + 2);
+      if (commentEnd < 0) throw new Error("Unterminated CSS comment.");
+      i = commentEnd + 1;
+      continue;
+    }
+    if (char === "(") parens += 1;
+    else if (char === ")") parens = Math.max(0, parens - 1);
+    else if (char === "[") brackets += 1;
+    else if (char === "]") brackets = Math.max(0, brackets - 1);
+    else if (parens === 0 && brackets === 0 && char === ";") return { semicolon: i };
+    else if (char === "{" && parens === 0 && brackets === 0) return { open: i };
+  }
+  return null;
+}
+function splitCssSelectors(header) {
+  const selectors = [];
+  let start = 0;
+  let parens = 0;
+  let brackets = 0;
+  let quote = "";
+  for (let i = 0; i < header.length; i += 1) {
+    const char = header[i];
+    if (quote) {
+      if (char === "\\") { i += 1; continue; }
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char === "(") parens += 1;
+    else if (char === ")") parens = Math.max(0, parens - 1);
+    else if (char === "[") brackets += 1;
+    else if (char === "]") brackets = Math.max(0, brackets - 1);
+    else if (char === "," && parens === 0 && brackets === 0) {
+      selectors.push(header.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  selectors.push(header.slice(start).trim());
+  return selectors.filter(Boolean);
+}
+
+function parseCssRules(source, start = 0, end = source.length, media = []) {
+  const rules = [];
+  let cursor = start;
+  while (cursor < end) {
+    while (cursor < end && /\s/.test(source[cursor])) cursor += 1;
+    if (source[cursor] === "/" && source[cursor + 1] === "*") {
+      const commentEnd = source.indexOf("*/", cursor + 2);
+      if (commentEnd < 0 || commentEnd >= end) throw new Error("Unterminated CSS comment.");
+      cursor = commentEnd + 2;
+      continue;
+    }
+    if (cursor >= end) break;
+    const token = findNextCssBrace(source, cursor, end);
+    if (!token) break;
+    if (token.semicolon !== undefined) {
+      cursor = token.semicolon + 1;
+      continue;
+    }
+    const open = token.open;
+    const header = source.slice(cursor, open).trim();
+    const close = findCssBlockEnd(source, open);
+    if (close > end) throw new Error("CSS block exceeds its parent at-rule.");
+    if (/^@media\b/i.test(header)) {
+      rules.push(...parseCssRules(source, open + 1, close, [...media, header]));
+    } else if (!header.startsWith("@")) {
+      for (const selector of splitCssSelectors(header)) {
+        rules.push({ selector, body: source.slice(open + 1, close), media });
+      }
+    }
+    cursor = close + 1;
+  }
+  return rules;
+}
+
+function normalizeCssValue(value) {
+  return value.trim().replace(/\s+/g, " ")
+    .replace(/\s*([:,;])\s*/g, "$1")
+    .replace(/\s*!important\b/i, "!important");
+}
+
+function cssDeclarations(body) {
+  return body.split(";").map(part => {
+    const colon = part.indexOf(":");
+    if (colon < 0) return null;
+    return [
+      part.slice(0, colon).trim().toLowerCase(),
+      normalizeCssValue(part.slice(colon + 1))
+    ];
+  }).filter(Boolean);
+}
+
+function hasCssRule(rules, selector, property, expectedValue, mediaPattern = null) {
+  const expected = normalizeCssValue(expectedValue);
+  return rules.some(rule =>
+    rule.selector === selector &&
+    (!mediaPattern || rule.media.some(condition => mediaPattern.test(condition))) &&
+    cssDeclarations(rule.body).some(([name, value]) =>
+      name === property.toLowerCase() && value === expected
+    )
+  );
+}
+
+const parsedCssRules = parseCssRules(studioCss);
+const visualInvariants = [
+  [".studio-sidebar", "position", "sticky !important", /min-width:\s*761px/i],
+  [".studio-sidebar", "overflow-y", "auto !important", /min-width:\s*761px/i],
+  [".studio-sidebar.is-open", "display", "flex", /max-width:\s*680px/i],
+  [".studio-stage>.topbar", "width", "auto !important", /min-width:\s*681px/i],
+  [".hero-buttons .hero-stream-link", "animation", "al-live-shimmer 3.2s ease-in-out infinite, al-pulse 2.4s ease-out infinite"],
+  [".hero-art .disc", "animation", "al-spin 1.8s linear infinite!important"],
+  [".studio-stage>.hero .hero-disc-position", "width", "min(58vw, 650px) !important", /min-width:\s*761px/i],
+  [".studio-stage>.topbar", "margin-left", "calc(-1 * clamp(18px, 2.4vw, 36px)) !important", /min-width:\s*681px/i],
+  [".studio-stage>.hero .hero-disc-position", "width", "min(78vw, 460px) !important", /max-width:\s*760px/i]
+];
+for (const [selector, property, value, mediaPattern] of visualInvariants) {
+  if (!hasCssRule(parsedCssRules, selector, property, value, mediaPattern)) {
+    throw new Error("Visual CSS invariant is missing from its own selector block: " +
+      selector + " { " + property + ": " + value + " }" +
+      (mediaPattern ? " in the expected media query." : ""));
+  }
+}
+
+// Guard against reintroducing a global pill rule that changes unrelated controls.
+if (parsedCssRules.some(rule =>
+  rule.selector === ".studio-app button" &&
+  cssDeclarations(rule.body).some(([name, value]) => name === "border-radius" && value === "999px!important")
+)) {
+  throw new Error("A blanket pill style is overriding every button in the application.");
+}
+
+// Prove the parser does not borrow declarations from unrelated selectors or
+// from a different media query (the exact false-positive this test replaces).
+const parserFixture = parseCssRules(".target{color:red}@media (max-width: 600px){.other{display:flex}.target{display:block}}");
+if (hasCssRule(parserFixture, ".target", "display", "flex") ||
+    hasCssRule(parserFixture, ".target", "display", "block", /min-width:\s*700px/i) ||
+    !hasCssRule(parserFixture, ".target", "display", "block", /max-width:\s*600px/i)) {
+  throw new Error("CSS invariant parser self-test failed to isolate selectors and media queries.");
+}
+
+for (const url of [
+  "https://twitch.tv/artemlink0v",
+  "https://www.twitch.tv/artemlink0v",
+  "https://www.youtube.com/@artemlink"
+]) {
+  if (!getSafeExternalUrl(url)) throw new Error(`Trusted external link was rejected: ${url}`);
+}
+for (const url of [
+  "http://twitch.tv/artemlink0v",
+  "https://twitch.tv.evil.example/artemlink0v",
+  "https://user:password@twitch.tv/artemlink0v",
+  "javascript:alert(1)"
+]) {
+  if (getSafeExternalUrl(url)) throw new Error(`Unsafe external link was allowed: ${url}`);
+}
 
 const ownerRouteCases = [
   ["/api/auth/setup", "POST"],
@@ -107,7 +304,8 @@ const child = spawn(node, [server], {
     ARTEMLINK_LAN_MODE: "1",
     NEXT_TELEMETRY_DISABLED: "1",
     ARTEMLINK_DATA_DIR: dataDir,
-    ARTEMLINK_SQL_WASM: wasm
+    ARTEMLINK_SQL_WASM: wasm,
+    YOOMONEY_NOTIFICATION_SECRET: "local-yoomoney-smoke-test-secret"
   }
 });
 
@@ -187,6 +385,20 @@ try {
 
   process.env.ARTEMLINK_TEST_BASE_URL = `http://127.0.0.1:${port}`;
   await import("./verify-api.mjs");
+
+  const backupDir = path.join(dataDir, "backups");
+  const backups = fs.existsSync(backupDir)
+    ? fs.readdirSync(backupDir).filter(name => /^studio-.*\.sqlite$/.test(name))
+    : [];
+  if (backups.length === 0 || backups.length > 10) {
+    throw new Error(`Rolling SQLite backup retention failed: expected 1–10 files, found ${backups.length}.`);
+  }
+  const backupHeader = Buffer.alloc(16);
+  const backupFd = fs.openSync(path.join(backupDir, backups[0]), "r");
+  try { fs.readSync(backupFd, backupHeader, 0, backupHeader.length, 0); } finally { fs.closeSync(backupFd); }
+  if (backupHeader.toString("binary") !== "SQLite format 3\0") {
+    throw new Error("Rolling SQLite backup is not a valid SQLite database snapshot.");
+  }
 
   console.log("Packaged Windows runtime smoke test passed from an isolated copy: required runtime packages resolved, server started, SQL.js initialized, local API and public page responded, LAN access rules passed owner-route isolation checks, and every external JavaScript chunk loaded with the active CSP nonce.");
 } finally {

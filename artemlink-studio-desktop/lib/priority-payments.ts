@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { backupSqliteBeforeWrite } from './database-backup';
 
 export type PriorityPayment = {
   id: string;
@@ -25,6 +26,7 @@ const dbFile = path.join(dataDir, 'priority-payments.sqlite');
 let dbPromise: Promise<Database> | null = null;
 
 function persist(db: Database) {
+  backupSqliteBeforeWrite(dbFile, 'priority-payments');
   const tmp = `${dbFile}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, Buffer.from(db.export()), { mode: 0o600 });
   try { fs.chmodSync(tmp, 0o600); } catch {}
@@ -114,7 +116,7 @@ export async function applyYooMoneyNotification(params:Record<string,string>) {
   const db=await getDb();
   const label=String(params.label||'');
   const operationId=String(params.operation_id||'');
-  if(!label||!operationId||params.test_notification==='true'||params.unaccepted==='true'||params.codepro==='true')return false;
+  if(!label||!operationId||!['p2p-incoming','card-incoming'].includes(params.notification_type)||params.test_notification==='true'||params.unaccepted==='true'||params.codepro==='true')return false;
   if(row<any>(db,'SELECT provider_operation_id FROM priority_payments WHERE provider_operation_id=?',[operationId]))return false;
   const payment=row<any>(db,'SELECT id,amount,currency,status FROM priority_payments WHERE label=? AND provider=?',[label,'yoomoney']);
   if(!payment || payment.status!=='Ожидает оплаты' || payment.currency!=='RUB' || params.currency!=='643')return false;

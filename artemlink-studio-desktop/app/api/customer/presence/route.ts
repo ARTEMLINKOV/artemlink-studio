@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   if (!(await isSameOriginRequest())) return NextResponse.json({ error: 'Недопустимый источник запроса.' }, { status: 403 });
   const customer = await getCustomerSession();
   if (!customer) return NextResponse.json({ error: 'Требуется вход.' }, { status: 401 });
-  const rate = consumeRateLimit(request, 'customer-presence', 120, 60 * 1000);
+  const rate = consumeRateLimit(request, `customer-presence:${customer.id}`, 120, 60 * 1000);
   if (rate.limited) return NextResponse.json({ error: 'Слишком частые обновления статуса.' }, { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } });
   const parsed = await readBoundedJson(request, 2048);
   if (parsed.tooLarge) return NextResponse.json({ error: 'Запрос слишком большой.' }, { status: 413 });

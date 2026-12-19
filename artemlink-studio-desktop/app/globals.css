@@ -743,7 +743,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 html,body{min-height:100%;max-width:100%;background:var(--page)!important;color:var(--ink)!important}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Arial,sans-serif!important;letter-spacing:-.018em}
-main{overflow:visible;background:var(--page)!important;color:var(--ink)!important}body{overflow-x:hidden}
+main{overflow:visible;background:var(--page)!important;color:var(--ink)!important}body{overflow-x:clip}
 .topbar{
   position:sticky;top:0;z-index:50;height:52px;min-height:52px;padding:0 max(22px,calc((100vw - 1120px)/2));
   display:flex;gap:26px;background:var(--nav-bg)!important;border:0!important;
@@ -1328,7 +1328,7 @@ footer{gap:22px}
 .community-person .community-avatar+b{display:inline-block;vertical-align:middle}
 .topbar nav .nav-stream-link{font-size:12px;color:var(--accent-blue);font-weight:650;text-decoration:none}
 .hero{overflow:visible!important}
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 .hero-art{overflow:visible!important}
 .hero-art .disc{right:-22%!important}
 @media(max-width:600px){.customer-profile-card{flex-direction:column}.customer-avatar{width:72px;height:72px;flex-basis:72px}.customer-profile-actions{width:100%}.customer-profile-actions button{flex:1}}
@@ -1368,7 +1368,7 @@ html,body{overflow-x:hidden}
 .hero-art{position:absolute!important;z-index:0!important;right:1.5%!important;top:50%!important;transform:translateY(-50%)!important;width:52%!important;height:100%!important;max-height:590px!important;min-height:0!important;margin:0!important;padding:0!important;display:block!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;pointer-events:none!important}
 .hero-art:before,.hero-art:after{content:none!important;display:none!important}
 .hero-art .hero-disc-position{position:absolute!important;right:-15%!important;top:50%!important;width:min(55vw,620px)!important;aspect-ratio:1!important;transform:translateY(-50%)!important}
-.hero-art .disc{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;width:100%!important;max-width:none!important;height:auto!important;aspect-ratio:1!important;transform:none!important;animation:slowspin 55s linear infinite!important;border:0!important;outline:0!important;box-shadow:none!important}
+.hero-art .disc{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;width:100%!important;max-width:none!important;height:auto!important;aspect-ratio:1!important;transform:none!important;border:0!important;outline:0!important;box-shadow:none!important}
 .hero-art .disc:before{content:none!important;display:none!important}
 .hero-art .disc-inner{box-shadow:none!important}
 @media(max-width:600px){.hero-art{right:-30%!important;top:45%!important;width:78%!important;height:70%!important;max-height:none!important;opacity:.32}.hero-art .hero-disc-position{width:min(78vw,440px)!important;right:-8%!important}.hero-art .disc{width:100%!important}}
@@ -1411,10 +1411,11 @@ html,body{overflow-x:hidden}
 
 /* Vinyl, hero actions, stream page */
 @keyframes al-spin{to{rotate:360deg}}
-.hero-art .disc{animation:al-spin 8s linear infinite!important}
+.hero-art .disc{animation:al-spin 1.8s linear infinite!important}
 .hero-art .disc:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(transparent 0 12%,#ffffff38 17%,transparent 23% 62%,#ffffff24 67%,transparent 73%)}
 .hero-buttons{justify-content:center!important;align-items:center!important}
-.hero-buttons .hero-stream-link{width:auto;padding:13px 24px;border-radius:999px;background:linear-gradient(120deg,#e5484d,#9146ff);color:#fff!important;animation:al-pulse 2s ease-out infinite}
+.hero-buttons .hero-stream-link{width:auto;padding:13px 24px;border-radius:999px;background:linear-gradient(110deg,#e5484d 0%,#a34cf0 30%,#e5484d 58%,#9146ff 82%,#e5484d 100%);background-size:220% 100%;color:#fff!important;animation:al-live-shimmer 3.2s ease-in-out infinite,al-pulse 2.4s ease-out infinite;position:relative;isolation:isolate;overflow:hidden}
+@keyframes al-live-shimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 .hero-buttons .hero-stream-link .live-dot{background:#fff}
 @keyframes al-pulse{0%{box-shadow:0 0 0 0 #e5484d88}100%{box-shadow:0 0 0 14px #e5484d00}}
 .stream-page:before{content:none;display:none}
@@ -1799,3 +1800,172 @@ html,body{overflow-x:hidden}
 .account-home-row small{font-size:9px;color:var(--muted-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-home-row>i{max-width:90px;font-size:9px;font-style:normal;color:var(--muted-ink);text-align:right}
 @media(max-width:680px){.account-home-grid{grid-template-columns:1fr;gap:10px}.account-home-card{padding:15px}.account-home-card-head h2{font-size:13px}.account-home-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px}.account-home-row>i{max-width:72px;font-size:8px}}
+
+
+/* ARTEMLINK STUDIO — blue accent, rounded controls and centered account layout. */
+.studio-app{--accent-blue:#38a6f5;--accent-hover:#1689dc;--accent:#38a6f5}
+.studio-app .primary-btn,.studio-app .outline-btn,.studio-app .country-btn,
+.studio-app .hero-stream-link,.studio-app .nav-stream-link,.studio-app .cta-text-link,
+.studio-app .home-live-float,.studio-app .stream-jump-button,.studio-app .stream-priority-btn,
+.studio-app .reward-claim,.studio-app .text-link{border-radius:999px!important}
+.studio-app button:focus-visible,.studio-app a:focus-visible{outline-color:var(--accent-blue)}
+.studio-app .primary-btn{background:var(--accent-blue);color:#071522}
+.studio-app .primary-btn:hover:not(:disabled){background:var(--accent-hover);color:#fff}
+.studio-app .cta-text-link,.studio-app .home-live-float,
+.studio-app .nav-stream-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:13px 19px;background:var(--accent-blue);color:#071522;border:1px solid var(--accent-blue);
+  font-size:11px;font-weight:800;letter-spacing:.02em;transition:background .18s ease,transform .18s ease}
+.studio-app .cta-text-link:hover,.studio-app .home-live-float:hover,
+.studio-app .nav-stream-link:hover{background:var(--accent-hover);color:#fff;transform:translateY(-1px)}
+.studio-app .hero-art{background:transparent!important}
+:root[data-theme="dark"] .studio-app .hero-art{background:transparent!important}
+.studio-app .hero-art:before,.studio-app .hero-art:after{display:none!important;content:none!important}
+.studio-app .hero-disc-position{background:transparent!important}
+.studio-app .account-workspace,.studio-app .account-layout,.studio-app .account-main-content{margin-left:auto;margin-right:auto}
+.studio-app .account-main-content{width:100%;max-width:var(--page-width)}
+.studio-app .account-overview{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 230px;grid-template-rows:auto auto;align-items:stretch;gap:16px}
+.studio-app .account-overview-copy{grid-column:1;grid-row:1;min-width:0}
+.studio-app .account-overview-vinyl{position:absolute;right:250px;top:8px;bottom:8px;pointer-events:none}
+.studio-app .account-overview-rewards{grid-column:1;grid-row:2}
+.studio-app .account-overview-side{grid-column:2;grid-row:1 / span 2;display:grid;grid-template-rows:1fr 1fr;gap:10px;z-index:2}
+.studio-app .account-quick-balance,.studio-app .account-quick-achievements{display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0;padding:15px;border:1px solid var(--line-soft);border-radius:13px;background:var(--surface-soft)}
+.studio-app .account-quick-balance>span,.studio-app .account-quick-achievements>span{font-size:9px;letter-spacing:.12em;color:var(--muted-ink);font-weight:800}
+.studio-app .account-quick-balance strong{font-size:28px;letter-spacing:-.05em;color:var(--ink)}
+.studio-app .account-quick-balance strong small{font-size:12px;color:var(--accent-blue)}
+.studio-app .account-quick-balance button,.studio-app .account-quick-achievements button{width:max-content;padding:0;border:0;background:none;color:var(--accent-blue);font-size:10px;font-weight:700}
+.studio-app .account-quick-achievements>div{display:flex;align-items:center;gap:7px;min-height:24px}
+.studio-app .account-quick-achievements i{font-style:normal;color:var(--accent-blue);font-size:17px}
+.studio-app .account-quick-achievements small{font-size:9px;color:var(--muted-ink)}
+.studio-app .account-tabs{display:none!important}
+.studio-app .account-overview,.studio-app .customer-profile-card,.studio-app .rewards-panel,
+.studio-app .customer-orders,.studio-app .orders-panel,.studio-app .customer-security-card,
+.studio-app .direct-messenger{margin-left:auto;margin-right:auto}
+.studio-app .studio-sidebar-nav button.active{background:var(--surface-soft);color:var(--ink)}
+.studio-app .studio-sidebar-nav button.active>span{color:var(--accent-blue)}
+@media(max-width:680px){
+ .studio-app .account-overview{grid-template-columns:1fr}
+ .studio-app .account-overview-side{grid-column:1;grid-row:3;grid-template-columns:1fr 1fr;grid-template-rows:auto}
+ .studio-app .account-quick-balance,.studio-app .account-quick-achievements{padding:12px}
+ .studio-app .account-quick-balance strong{font-size:23px}
+ .studio-app .hero-stream-link,.studio-app .cta-text-link{min-height:44px}
+}
+
+
+/* Focused layout fixes — preserve the existing grid and document scroll. */
+@media (min-width: 761px) {
+  .studio-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .studio-stage>.topbar nav {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    justify-content: center !important;
+  }
+  .studio-stage>.topbar .top-actions {
+    flex: 0 0 auto !important;
+    margin-left: 0 !important;
+  }
+  .studio-stage>.hero {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .studio-stage>.hero:before {
+    content: none !important;
+    display: none !important;
+  }
+  .studio-stage>.hero .hero-art {
+    right: 1.5% !important;
+    width: 52% !important;
+    max-width: none !important;
+    opacity: 1 !important;
+  }
+  .studio-stage>.hero .hero-disc-position {
+    right: -18% !important;
+    width: min(58vw, 650px) !important;
+  }
+}
+/* Let the header rule reach both edges of the content stage, not stop at its inner padding. */
+@media (min-width: 681px) {
+  .studio-stage>.topbar {
+    width: auto !important;
+    margin-left: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
+    margin-right: calc(-1 * clamp(18px, 2.4vw, 36px)) !important;
+    padding-left: clamp(18px, 2.4vw, 36px) !important;
+    padding-right: clamp(18px, 2.4vw, 36px) !important;
+  }
+}
+@media (max-width: 680px) {
+  .studio-stage>.topbar {
+    width: auto !important;
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+
+.studio-stage>.topbar .locale-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.studio-stage>.topbar .locale-switch select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  height: 38px !important;
+  min-width: 112px !important;
+  padding: 0 30px 0 12px !important;
+  border: 1px solid var(--line-soft) !important;
+  border-radius: 8px !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  font: 600 11px/1 Manrope, Arial, sans-serif !important;
+  cursor: pointer;
+}
+.studio-stage>.topbar .locale-switch:after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted-ink);
+  border-bottom: 1.5px solid var(--muted-ink);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+@media(max-width:760px) {
+  .studio-sidebar { overflow-y: auto !important; }
+  .studio-stage>.topbar nav { justify-content: flex-start !important; }
+  .studio-stage>.hero .hero-disc-position {
+    width: min(78vw, 460px) !important;
+    right: -10% !important;
+  }
+}
+
+
+/* Social features: friends, privacy, presence and direct-message receipts. */
+.social-friends-panel{display:grid;gap:14px}
+.social-friends-panel>h3{margin:18px 0 2px;font-size:13px;letter-spacing:.08em}
+.social-privacy-toggle{display:flex!important;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line,rgba(128,128,128,.22));border-radius:12px}
+.social-privacy-toggle input{width:auto!important}
+.social-person-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.16))}
+.social-person-row>b{min-width:130px}
+.social-person-row>span{flex:1;color:var(--muted,#888);font-size:13px}
+.social-person-row .primary-btn,.social-person-row .outline-btn{padding:9px 13px}
+.public-profile-social-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.message-read-state{display:block;margin-top:5px;font-size:10px;opacity:.65;text-align:right}
+.direct-thread-log article .message-read-state{color:inherit}
+.direct-conversations button small.is-online,.social-person-row .is-online,.public-profile-head .is-online{color:#269b69}
+.direct-conversations button small.is-offline,.social-person-row .is-offline,.public-profile-head .is-offline{color:var(--muted,#888)}
+@media(max-width:680px){.social-person-row{align-items:flex-start}.social-person-row>b{width:100%}.social-person-row>span{flex-basis:100%}.public-profile-social-actions>*{flex:1 1 100%}}

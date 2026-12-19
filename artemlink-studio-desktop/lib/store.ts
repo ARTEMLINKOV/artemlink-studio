@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { backupSqliteBeforeWrite } from './database-backup';
 
 export type OrderStatus = 'Новый' | 'В работе' | 'Ожидает ответа' | 'Завершён' | 'Отменён' | 'В очереди' | 'В эфире' | 'Прослушан' | 'Отклонён';
 export type Upload = { id: string; orderId: string; originalName: string; storedName: string; mimeType: string; size: number; createdAt: string };
@@ -57,6 +58,11 @@ async function getDb(): Promise<Database> {
       CREATE INDEX IF NOT EXISTS idx_customer_notifications_customer ON customer_notifications(customer_id,created_at DESC);
       CREATE TABLE IF NOT EXISTS direct_messages (id TEXT PRIMARY KEY, sender_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, recipient_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT);
       CREATE INDEX IF NOT EXISTS idx_direct_messages_pair ON direct_messages(sender_id,recipient_id,created_at);
+      CREATE TABLE IF NOT EXISTS customer_friendships (id TEXT PRIMARY KEY, requester_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, recipient_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(requester_id,recipient_id), CHECK(requester_id<>recipient_id));
+      CREATE INDEX IF NOT EXISTS idx_friendships_recipient ON customer_friendships(recipient_id,status,created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_friendships_requester ON customer_friendships(requester_id,status,created_at DESC);
+      CREATE TABLE IF NOT EXISTS customer_blocks (blocker_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, blocked_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY(blocker_id,blocked_id), CHECK(blocker_id<>blocked_id));
+      CREATE TABLE IF NOT EXISTS customer_social_settings (customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, show_presence INTEGER NOT NULL DEFAULT 1);
       CREATE TABLE IF NOT EXISTS owner_awards (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE, award_id TEXT NOT NULL, title TEXT NOT NULL, rarity TEXT NOT NULL DEFAULT 'rare', points INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT 'trophy', granted_at TEXT NOT NULL, revoked_at TEXT);
       CREATE TABLE IF NOT EXISTS project_versions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, label TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_versions_order ON project_versions(order_id, created_at);
@@ -133,8 +139,10 @@ async function getDb(): Promise<Database> {
   return dbPromise;
 }
 function persist(db: Database) {
+  const bytes = Buffer.from(db.export());
+  backupSqliteBeforeWrite(dbFile, 'studio');
   const tmp = `${dbFile}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, Buffer.from(db.export()), { mode: 0o600 });
+  fs.writeFileSync(tmp, bytes, { mode: 0o600 });
   try { fs.chmodSync(tmp, 0o600); } catch {}
   fs.renameSync(tmp, dbFile);
 }
@@ -768,7 +776,7 @@ export async function countPushSubscriptions() {
   const db = await getDb();
   return one<{ count: number }>(db,'SELECT COUNT(*) AS count FROM push_subscriptions')?.count || 0;
 }
-export async function getPublicCustomerProfile(customerId:string) {
+export async function getPublicCustomerProfile(customerId:string, viewerId?:string) {
   const db=await getDb();
   const profile=one<any>(db,`SELECT c.id,c.name,c.created_at AS createdAt,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,COALESCE(c.bio,'') AS bio,COALESCE(c.displayed_rewards,'') AS displayedRewards FROM customers c WHERE c.id=?`,[customerId]);
   if(!profile)return null;
@@ -776,24 +784,39 @@ export async function getPublicCustomerProfile(customerId:string) {
   const ratings=one<{count:number}>(db,'SELECT COUNT(*) AS count FROM stream_track_ratings WHERE rater_id=?',[customerId])?.count||0;
   const chatMessages=one<{count:number}>(db,'SELECT COUNT(*) AS count FROM stream_chat WHERE customer_id=?',[customerId])?.count||0;
   const points=one<{balance:number}>(db,'SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE customer_id=?',[customerId])?.balance||0;
-  const online=Boolean(one<any>(db,'SELECT 1 AS ok FROM customer_presence WHERE customer_id=? AND last_seen>=?',[customerId,Date.now()-90_000]));
+  const presence=one<any>(db,'SELECT last_seen AS lastSeen FROM customer_presence WHERE customer_id=?',[customerId]);
+  const showPresence=one<any>(db,'SELECT show_presence AS visible FROM customer_social_settings WHERE customer_id=?',[customerId])?.visible!==0;
+  const online=showPresence&&Boolean(presence&&presence.lastSeen>=Date.now()-90_000);
+  const blockedByMe=Boolean(viewerId&&one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE blocker_id=? AND blocked_id=?',[viewerId,customerId]));
+  const blockedByThem=Boolean(viewerId&&one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE blocker_id=? AND blocked_id=?',[customerId,viewerId]));
+  let friendStatus='none';
+  if(viewerId&&viewerId!==customerId){
+    if(one<any>(db,"SELECT 1 AS ok FROM customer_friendships WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))",[viewerId,customerId,customerId,viewerId]))friendStatus='friends';
+    else if(one<any>(db,"SELECT 1 AS ok FROM customer_friendships WHERE status='pending' AND requester_id=? AND recipient_id=?",[viewerId,customerId]))friendStatus='outgoing';
+    else if(one<any>(db,"SELECT 1 AS ok FROM customer_friendships WHERE status='pending' AND requester_id=? AND recipient_id=?",[customerId,viewerId]))friendStatus='incoming';
+  }
   const rewards=many<any>(db,'SELECT award_id AS id,title,rarity,points,icon FROM owner_awards WHERE customer_id=? AND revoked_at IS NULL ORDER BY granted_at DESC',[customerId]);
   const achieved=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
-  return {...profile,online,submitted,ratings,chatMessages,points,rewards,achieved};
+  return {...profile,online,lastSeen:showPresence?presence?.lastSeen||null:null,showPresence,blockedByMe,blockedByThem,friendStatus,submitted,ratings,chatMessages,points,rewards,achieved};
 }
 export async function listDirectConversations(customerId:string, search='') {
   const db=await getDb();
-  const rows=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
-    (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastBody,
-    (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastAt,
-    (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) AS unread
-    FROM customers c WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name`,[customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
-  return rows;
+  const blocked="EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))";
+  return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
+    CASE WHEN ${blocked} THEN NULL ELSE (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) END AS lastBody,
+    CASE WHEN ${blocked} THEN NULL ELSE (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) END AS lastAt,
+    CASE WHEN ${blocked} THEN 0 ELSE (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) END AS unread,
+    CASE WHEN COALESCE(ss.show_presence,1)=1 THEN p.last_seen ELSE NULL END AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
+    CASE WHEN ${blocked} THEN 1 ELSE 0 END AS isBlocked
+    FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
+    WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name LIMIT 100`,
+    [customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,Date.now()-90_000,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
 }
 export async function listDirectMessages(customerId:string,otherId:string) {
   const db=await getDb();
+  if(one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',[customerId,otherId,otherId,customerId]))return [];
   db.run('UPDATE direct_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',[new Date().toISOString(),otherId,customerId]);
-  persist(db);
+  if(db.getRowsModified()>0) persist(db);
   return many<any>(db,`SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt,read_at AS readAt FROM direct_messages
     WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY created_at ASC LIMIT 200`,
     [customerId,otherId,otherId,customerId]);
@@ -802,9 +825,63 @@ export async function sendDirectMessage(senderId:string,recipientId:string,body:
   if(senderId===recipientId)return null;
   const db=await getDb();
   if(!one<any>(db,'SELECT id FROM customers WHERE id=?',[recipientId]))return null;
+  if(one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',[senderId,recipientId,recipientId,senderId]))return null;
   const id=crypto.randomUUID();const clean=body.trim().slice(0,2000);if(!clean)return null;
   db.run('INSERT INTO direct_messages (id,sender_id,recipient_id,body,created_at) VALUES (?,?,?,?,?)',[id,senderId,recipientId,clean,new Date().toISOString()]);
   persist(db);return listDirectMessages(senderId,recipientId);
+}
+
+export async function getCustomerSocialData(customerId:string, search='') {
+  const db=await getDb();
+  const friends=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,CASE WHEN COALESCE(ss.show_presence,1)=1 THEN p.last_seen ELSE NULL END AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,
+    CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online
+    FROM customer_friendships f JOIN customers c ON c.id=CASE WHEN f.requester_id=? THEN f.recipient_id ELSE f.requester_id END
+    LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
+    WHERE f.status='accepted' AND (f.requester_id=? OR f.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))
+    ORDER BY c.name LIMIT 200`,[Date.now()-90_000,customerId,customerId,customerId,customerId,customerId]);
+  const incoming=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,f.created_at AS createdAt
+    FROM customer_friendships f JOIN customers c ON c.id=f.requester_id WHERE f.recipient_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100`,[customerId]);
+  const outgoing=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,f.created_at AS createdAt
+    FROM customer_friendships f JOIN customers c ON c.id=f.recipient_id WHERE f.requester_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100`,[customerId]);
+  const people=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,CASE WHEN COALESCE(ss.show_presence,1)=1 THEN p.last_seen ELSE NULL END AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,
+    CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
+    CASE WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='accepted' AND ((f.requester_id=? AND f.recipient_id=c.id) OR (f.requester_id=c.id AND f.recipient_id=?))) THEN 'friends'
+         WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='pending' AND f.requester_id=? AND f.recipient_id=c.id) THEN 'outgoing'
+         WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='pending' AND f.requester_id=c.id AND f.recipient_id=?) THEN 'incoming' ELSE 'none' END AS friendStatus
+    FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
+    WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) AND NOT EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))
+    ORDER BY c.name LIMIT 50`,[Date.now()-90_000,customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`,customerId,customerId]);
+  const showPresence=one<any>(db,'SELECT show_presence AS visible FROM customer_social_settings WHERE customer_id=?',[customerId])?.visible!==0;
+  const blocks=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,b.created_at AS createdAt FROM customer_blocks b JOIN customers c ON c.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200`,[customerId]);
+  return {friends,incoming,outgoing,people,blocks,showPresence};
+}
+
+export async function updateCustomerSocial(customerId:string,action:string,targetId?:string,showPresence?:boolean) {
+  const db=await getDb(); const now=new Date().toISOString();
+  if(action==='set_privacy'&&typeof showPresence==='boolean'){
+    db.run('INSERT INTO customer_social_settings (customer_id,show_presence) VALUES (?,?) ON CONFLICT(customer_id) DO UPDATE SET show_presence=excluded.show_presence',[customerId,showPresence?1:0]);persist(db);return true;
+  }
+  if(!targetId||targetId===customerId||!one<any>(db,'SELECT id FROM customers WHERE id=?',[targetId]))return false;
+  if(action==='friend_request'){
+    if(one<any>(db,'SELECT 1 AS ok FROM customer_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',[customerId,targetId,targetId,customerId]))return false;
+    const existing=one<any>(db,'SELECT status,requester_id AS requesterId,recipient_id AS recipientId FROM customer_friendships WHERE (requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)',[customerId,targetId,targetId,customerId]);
+    if(existing?.status==='accepted')return true;
+    if(existing?.status==='pending'&&existing.requesterId===targetId){db.run("UPDATE customer_friendships SET status='accepted',updated_at=? WHERE requester_id=? AND recipient_id=?",[now,targetId,customerId]);persist(db);return true;}
+    if(existing)return false;
+    db.run("INSERT INTO customer_friendships (id,requester_id,recipient_id,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)",[crypto.randomUUID(),customerId,targetId,now,now]);persist(db);return true;
+  }
+  if(action==='accept_request'){
+    db.run("UPDATE customer_friendships SET status='accepted',updated_at=? WHERE requester_id=? AND recipient_id=? AND status='pending'",[now,targetId,customerId]);const changed=db.getRowsModified();if(changed>0)persist(db);return changed>0;
+  }
+  if(action==='decline_request'||action==='remove_friend'){
+    db.run("DELETE FROM customer_friendships WHERE status IN ('pending','accepted') AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))",[customerId,targetId,targetId,customerId]);const changed=db.getRowsModified();if(changed>0)persist(db);return changed>0;
+  }
+  if(action==='block'){
+    db.run('BEGIN TRANSACTION');
+    try{db.run('INSERT OR IGNORE INTO customer_blocks (blocker_id,blocked_id,created_at) VALUES (?,?,?)',[customerId,targetId,now]);db.run('DELETE FROM customer_friendships WHERE (requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)',[customerId,targetId,targetId,customerId]);db.run('COMMIT');persist(db);return true;}catch(error){try{db.run('ROLLBACK');}catch{}throw error;}
+  }
+  if(action==='unblock'){db.run('DELETE FROM customer_blocks WHERE blocker_id=? AND blocked_id=?',[customerId,targetId]);const changed=db.getRowsModified();if(changed>0)persist(db);return changed>0;}
+  return false;
 }
 export async function grantOwnerAward(customerId:string,input:{awardId:string;title:string;rarity:string;points:number;icon:string}) {
   const db=await getDb();

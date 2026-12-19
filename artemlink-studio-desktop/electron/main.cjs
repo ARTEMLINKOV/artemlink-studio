@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, shell, Tray, Menu, nativeImage, ipcMain, ses
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const { shouldBlockOwnerRequest } = require("./network-guard.cjs");
+const { getSafeExternalUrl } = require("./external-links.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -178,13 +179,7 @@ function stopGateway() {
   })));
 }
 
-const SAFE_EXTERNAL_HOSTS = new Set([
-  "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
-  "youtube.com", "www.youtube.com", "youtu.be", "t.me", "telegram.me",
-  "soundcloud.com", "www.soundcloud.com", "vk.com", "www.vk.com",
-  "bandcamp.com", "www.bandcamp.com", "spotify.com", "open.spotify.com",
-  "music.apple.com"
-]);
+
 
 function isTrustedIpcSender(event) {
   try {
@@ -431,12 +426,8 @@ async function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === "https:" && !parsed.username && !parsed.password && SAFE_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())) {
-        void shell.openExternal(parsed.toString());
-      }
-    } catch {}
+    const safeUrl = getSafeExternalUrl(url);
+    if (safeUrl) void shell.openExternal(safeUrl);
     return { action: "deny" };
   });
 
