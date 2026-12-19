@@ -190,7 +190,7 @@ try {
 
   const backupDir = path.join(dataDir, "backups");
   const backups = fs.existsSync(backupDir)
-    ? fs.readdirSync(backupDir).filter(name => /^studio-.*\\.sqlite$/.test(name))
+    ? fs.readdirSync(backupDir).filter(name => /^studio-.*\.sqlite$/.test(name))
     : [];
   if (backups.length === 0 || backups.length > 10) {
     throw new Error(`Rolling SQLite backup retention failed: expected 1–10 files, found ${backups.length}.`);
@@ -198,7 +198,7 @@ try {
   const backupHeader = Buffer.alloc(16);
   const backupFd = fs.openSync(path.join(backupDir, backups[0]), "r");
   try { fs.readSync(backupFd, backupHeader, 0, backupHeader.length, 0); } finally { fs.closeSync(backupFd); }
-  if (backupHeader.toString("binary") !== "SQLite format 3\\0") {
+  if (backupHeader.toString("binary") !== "SQLite format 3\0") {
     throw new Error("Rolling SQLite backup is not a valid SQLite database snapshot.");
   }
 
