@@ -152,7 +152,7 @@ const child = spawn(node, [server], {
     NEXT_TELEMETRY_DISABLED: "1",
     ARTEMLINK_DATA_DIR: dataDir,
     ARTEMLINK_SQL_WASM: wasm,
-    YOOMONEY_NOTIFICATION_SECRET: "local-yoomoney-smoke-test-secret"
+    YOOMONEY_NOTIFICATION_SECRET: "secret123"
   }
 });
 
