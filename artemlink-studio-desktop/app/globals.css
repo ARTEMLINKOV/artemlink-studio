@@ -743,7 +743,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 html,body{min-height:100%;max-width:100%;background:var(--page)!important;color:var(--ink)!important}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Arial,sans-serif!important;letter-spacing:-.018em}
-main{overflow:visible;background:var(--page)!important;color:var(--ink)!important}body{overflow-x:hidden}
+main{overflow:visible;background:var(--page)!important;color:var(--ink)!important}body{overflow-x:clip}
 .topbar{
   position:sticky;top:0;z-index:50;height:52px;min-height:52px;padding:0 max(22px,calc((100vw - 1120px)/2));
   display:flex;gap:26px;background:var(--nav-bg)!important;border:0!important;
@@ -1328,7 +1328,7 @@ footer{gap:22px}
 .community-person .community-avatar+b{display:inline-block;vertical-align:middle}
 .topbar nav .nav-stream-link{font-size:12px;color:var(--accent-blue);font-weight:650;text-decoration:none}
 .hero{overflow:visible!important}
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 .hero-art{overflow:visible!important}
 .hero-art .disc{right:-22%!important}
 @media(max-width:600px){.customer-profile-card{flex-direction:column}.customer-avatar{width:72px;height:72px;flex-basis:72px}.customer-profile-actions{width:100%}.customer-profile-actions button{flex:1}}
@@ -1850,14 +1850,26 @@ html,body{overflow-x:hidden}
 }
 
 
-/* 0.8.1 — restore the compact studio header, vinyl hero and original controls. */
+/* Focused layout fixes — preserve the existing grid and document scroll. */
 @media (min-width: 761px) {
-  .studio-stage>.topbar {
-    width: calc(100% + clamp(36px, 4.8vw, 72px));
-    margin-left: calc(-1 * clamp(18px, 2.4vw, 36px));
-    padding-left: clamp(18px, 2.4vw, 36px);
-    padding-right: clamp(18px, 2.4vw, 36px);
-    border-bottom: 1px solid var(--line-soft) !important;
+  .studio-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .studio-stage>.topbar nav {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    justify-content: center !important;
+  }
+  .studio-stage>.topbar .top-actions {
+    flex: 0 0 auto !important;
+    margin-left: 0 !important;
   }
   .studio-stage>.hero {
     border: 0 !important;
@@ -1871,93 +1883,84 @@ html,body{overflow-x:hidden}
     display: none !important;
   }
   .studio-stage>.hero .hero-art {
-    right: 0 !important;
-    width: 46% !important;
+    right: 1.5% !important;
+    width: 52% !important;
     max-width: none !important;
     opacity: 1 !important;
   }
   .studio-stage>.hero .hero-disc-position {
-    right: -2% !important;
-    width: min(42vw, 440px) !important;
+    right: -18% !important;
+    width: min(58vw, 650px) !important;
   }
+}
+.studio-stage>.topbar .locale-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.studio-stage>.topbar .locale-switch select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  height: 38px !important;
+  min-width: 112px !important;
+  padding: 0 30px 0 12px !important;
+  border: 1px solid var(--line-soft) !important;
+  border-radius: 8px !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  font: 600 11px/1 Manrope, Arial, sans-serif !important;
+  cursor: pointer;
+}
+.studio-stage>.topbar .locale-switch:after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted-ink);
+  border-bottom: 1.5px solid var(--muted-ink);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
 }
 .studio-app .hero-buttons .hero-stream-link {
-  width: auto !important;
-  min-height: 44px;
-  padding: 12px 20px !important;
-  border: 1px solid transparent !important;
-  border-radius: 999px !important;
-  background: #35a7ee !important;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(110deg,#168fe0 0%,#45b6ff 28%,#168fe0 55%,#55c2ff 78%,#168fe0 100%) !important;
+  background-size: 220% 100% !important;
   color: #fff !important;
-  box-shadow: none !important;
-  animation: none !important;
-  font-size: 12px !important;
-  font-weight: 750 !important;
+  border: 1px solid #55baff !important;
+  box-shadow: 0 0 0 5px #35a7ee18,0 7px 24px #168fe044 !important;
+  animation: hero-live-shimmer 3.2s ease-in-out infinite,hero-live-breathe 2.4s ease-in-out infinite !important;
 }
-.studio-app .hero-buttons .hero-stream-link:hover {
-  background: #2297df !important;
-  box-shadow: none !important;
-  transform: translateY(-1px);
+.studio-app .hero-buttons .hero-stream-link:before {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -45%;
+  width: 35%;
+  background: linear-gradient(90deg,transparent,#ffffff75,transparent);
+  transform: skewX(-22deg);
+  animation: hero-live-sweep 3.2s ease-in-out infinite;
+  z-index: -1;
+  pointer-events: none;
 }
 .studio-app .hero-buttons .hero-stream-link .live-dot {
-  width: 8px !important;
-  height: 8px !important;
   background: #fff !important;
-  box-shadow: none !important;
+  box-shadow: 0 0 0 3px #ffffff35,0 0 12px #fff !important;
 }
-.studio-app .service-tabs {
-  display: flex !important;
-  gap: 8px !important;
-  border: 0 !important;
-  margin: 0 0 20px !important;
+@keyframes hero-live-shimmer { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+@keyframes hero-live-breathe { 0%,100%{box-shadow:0 0 0 4px #35a7ee18,0 7px 20px #168fe033} 50%{box-shadow:0 0 0 7px #35a7ee25,0 8px 28px #168fe066} }
+@keyframes hero-live-sweep { 0%,35%{left:-45%} 75%,100%{left:130%} }
+@media(prefers-reduced-motion:reduce) {
+  .studio-app .hero-buttons .hero-stream-link,
+  .studio-app .hero-buttons .hero-stream-link:before { animation: none !important; }
 }
-.studio-app .service-tabs button,
-.studio-app .service-tabs button.active {
-  min-height: 42px;
-  padding: 11px 16px !important;
-  border: 1px solid transparent !important;
-  border-radius: 999px !important;
-  background: transparent !important;
-  color: var(--ink-soft) !important;
-  box-shadow: none !important;
-  font-size: 11px !important;
-  font-weight: 800 !important;
-  letter-spacing: .02em !important;
-}
-.studio-app .service-tabs button.active {
-  border-color: var(--accent-blue) !important;
-  color: var(--ink) !important;
-}
-.studio-app .service-tabs button:hover {
-  color: var(--ink) !important;
-  border-color: var(--line-soft) !important;
-}
-.studio-app .leaderboard-podium {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  align-items: end !important;
-}
-.studio-app .podium-card {
-  width: 100%;
-  max-width: 420px;
-  min-height: 220px !important;
-  border-radius: 20px !important;
-  box-shadow: none !important;
-}
-.studio-app .leaderboard-podium:has(> .podium-card:only-child) {
-  grid-template-columns: minmax(260px, 420px) !important;
-  justify-content: center !important;
-}
-@media (max-width: 760px) {
-  .studio-app .leaderboard-podium {
-    grid-template-columns: 1fr !important;
-  }
-  .studio-app .leaderboard-podium:has(> .podium-card:only-child) {
-    grid-template-columns: minmax(0, 420px) !important;
-  }
-  .studio-app .podium-card {
-    justify-self: center;
-  }
-  .studio-app .hero-buttons .hero-stream-link {
-    width: auto !important;
+@media(max-width:760px) {
+  .studio-sidebar { overflow-y: auto !important; }
+  .studio-stage>.topbar nav { justify-content: flex-start !important; }
+  .studio-stage>.hero .hero-disc-position {
+    width: min(78vw, 460px) !important;
+    right: -10% !important;
   }
 }
