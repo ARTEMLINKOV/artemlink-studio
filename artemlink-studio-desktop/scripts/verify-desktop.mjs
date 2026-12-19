@@ -59,11 +59,11 @@ function findNextCssBrace(source, from, end = source.length) {
     else if (char === ")") parens = Math.max(0, parens - 1);
     else if (char === "[") brackets += 1;
     else if (char === "]") brackets = Math.max(0, brackets - 1);
-    else if (char === "{" && parens === 0 && brackets === 0) return i;
+    else if (parens === 0 && brackets === 0 && char === ";") return { semicolon: i };
+    else if (char === "{" && parens === 0 && brackets === 0) return { open: i };
   }
-  return -1;
+  return null;
 }
-
 function splitCssSelectors(header) {
   const selectors = [];
   let start = 0;
@@ -103,8 +103,13 @@ function parseCssRules(source, start = 0, end = source.length, media = []) {
       continue;
     }
     if (cursor >= end) break;
-    const open = findNextCssBrace(source, cursor, end);
-    if (open < 0) break;
+    const token = findNextCssBrace(source, cursor, end);
+    if (!token) break;
+    if (token.semicolon !== undefined) {
+      cursor = token.semicolon + 1;
+      continue;
+    }
+    const open = token.open;
     const header = source.slice(cursor, open).trim();
     const close = findCssBlockEnd(source, open);
     if (close > end) throw new Error("CSS block exceeds its parent at-rule.");
