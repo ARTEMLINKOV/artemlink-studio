@@ -254,6 +254,10 @@ const friendAccept=await request("/api/customer/social",{method:"POST",cookie:se
 expectStatus(friendAccept,200,"Accept friend request");
 const dm=await request("/api/customer/messages",{method:"POST",cookie:customerCookie,body:{recipientId:customerIdB,body:"Read receipt test"}});
 expectStatus(dm,200,"Direct message");
+const directConversations=await request("/api/customer/messages",{cookie:customerCookie});
+expectStatus(directConversations,200,"Direct conversation list");
+assert.equal(directConversations.data.conversations.some(person=>person.id===customerIdB),true);
+
 const readDm=await request(`/api/customer/messages?with=${encodeURIComponent(customerIdA)}`,{cookie:secondCustomer.cookie});
 expectStatus(readDm,200,"Read direct message");
 assert.ok(readDm.data.messages.at(-1).readAt,"Message read timestamp");
