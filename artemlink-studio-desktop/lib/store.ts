@@ -510,23 +510,7 @@ const STREAM_ACHIEVEMENTS = [
   { id:'stream_700', count:700, title:'Семьсот', description:'Семьсот прослушанных дорожек.', rarity:'legendary', icon:'trophy', image:'/rewards/achievements/stream_700.svg' },
   { id:'stream_750', count:750, title:'Три четверти тысячи', description:'Семьсот пятьдесят треков.', rarity:'legendary', icon:'vinyl', image:'/rewards/achievements/stream_750.svg' },
   { id:'stream_800', count:800, title:'Высота 800', description:'Восемьсот треков в истории.', rarity:'legendary', icon:'headphones', image:'/rewards/achievements/stream_800.svg' },
-  { id:'stream_900', count:900, title:'Последняя девятка', description:'Девятьсот треков пройдено.', rarity:'legendary', icon:'trophy', image:'/rewards/achievements/stream_900.svg' },
-  { id:'stream_1100', count:1100, title:'Сверх сотни', description:'Тысяча сто треков отправлено.', rarity:'mythic', icon:'crown', image:'/rewards/achievements/stream_1100.svg' },
-  { id:'stream_1250', count:1250, title:'Тысяча с четвертью', description:'Тысяча двести пятьдесят треков.', rarity:'mythic', icon:'vinyl', image:'/rewards/achievements/stream_1250.svg' },
-  { id:'stream_1500', count:1500, title:'Полторы тысячи', description:'Тысяча пятьсот дорожек.', rarity:'mythic', icon:'disc', image:'/rewards/achievements/stream_1500.svg' },
-  { id:'stream_1750', count:1750, title:'Семь четвертей', description:'Тысяча семьсот пятьдесят треков.', rarity:'mythic', icon:'mic', image:'/rewards/achievements/stream_1750.svg' },
-  { id:'stream_2000', count:2000, title:'Две тысячи', description:'Две тысячи треков в истории студии.', rarity:'mythic', icon:'crown', image:'/rewards/achievements/stream_2000.svg' },
-  { id:'stream_2500', count:2500, title:'Половина пяти тысяч', description:'Две тысячи пятьсот треков.', rarity:'mythic', icon:'trophy', image:'/rewards/achievements/stream_2500.svg' },
-  { id:'stream_3000', count:3000, title:'Три тысячи', description:'Три тысячи отправок на прослушку.', rarity:'mythic', icon:'vinyl', image:'/rewards/achievements/stream_3000.svg' },
-  { id:'stream_4000', count:4000, title:'Четыре тысячи', description:'Четыре тысячи треков в активном архиве.', rarity:'mythic', icon:'disc', image:'/rewards/achievements/stream_4000.svg' },
-  { id:'stream_5000', count:5000, title:'Пять тысяч', description:'Пять тысяч дорожек позади.', rarity:'mythic', icon:'crown', image:'/rewards/achievements/stream_5000.svg' },
-  { id:'stream_7500', count:7500, title:'Семь с половиной', description:'Семь тысяч пятьсот треков.', rarity:'mythic', icon:'headphones', image:'/rewards/achievements/stream_7500.svg' },
-  { id:'stream_10000', count:10000, title:'Десять тысяч', description:'Десятитысячная отправка пройдена.', rarity:'mythic', icon:'trophy', image:'/rewards/achievements/stream_10000.svg' },
-  { id:'stream_12500', count:12500, title:'Мастер ротации', description:'Двенадцать с половиной тысяч треков.', rarity:'mythic', icon:'crown', image:'/rewards/achievements/stream_12500.svg' },
-  { id:'stream_15000', count:15000, title:'Вечный эфир', description:'Пятнадцать тысяч треков в истории.', rarity:'mythic', icon:'disc', image:'/rewards/achievements/stream_15000.svg' },
-  { id:'stream_20000', count:20000, title:'Двадцать тысяч', description:'Редкий уровень студийного присутствия.', rarity:'mythic', icon:'vinyl', image:'/rewards/achievements/stream_20000.svg' },
-  { id:'stream_25000', count:25000, title:'Музыкальная летопись', description:'Двадцать пять тысяч треков.', rarity:'mythic', icon:'crown', image:'/rewards/achievements/stream_25000.svg' },
-  { id:'stream_50000', count:50000, title:'Легенда легенд', description:'Пятьдесят тысяч треков отправлено.', rarity:'mythic', icon:'trophy', image:'/rewards/achievements/stream_50000.svg' }
+  { id:'stream_900', count:900, title:'Последняя девятка', description:'Девятьсот треков пройдено.', rarity:'legendary', icon:'trophy', image:'/rewards/achievements/stream_900.svg' }
 ];
 export async function getCustomerRewards(customerId:string) {
   const db=await getDb();

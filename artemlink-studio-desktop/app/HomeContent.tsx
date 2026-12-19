@@ -152,7 +152,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const [notificationsExpanded, setNotificationsExpanded] = useState(false);
   const [activeAccountTarget, setActiveAccountTarget] = useState("profile");
-  const [accountDetail,setAccountDetail]=useState<"profile"|"security"|"messages"|"notifications"|"orders"|"awards"|"privacy"|null>(null);
+  const [accountDetail,setAccountDetail]=useState<"profile"|"security"|"messages"|"notifications"|"orders"|"awards"|"privacy"|"appearance"|"language"|null>(null);
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [communityLeaderboard, setCommunityLeaderboard] = useState<any[]>([]);
   const [streamSubmissions,setStreamSubmissions]=useState<any[]>([]);
@@ -591,8 +591,8 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     if (target === "distribution") { setSection("distribution"); return; }
     if (target === "stream") { setSection("stream"); return; }
     if (target === "support") { setSupportOpen(true); return; }
-    if (target === "appearance") { setTheme(current => current === "dark" ? "light" : "dark"); return; }
-    if (target === "language") { document.getElementById("locale-select")?.focus(); return; }
+    if (target === "appearance") { setAccountDetail("appearance"); setAccountTab("profile"); return; }
+    if (target === "language") { setAccountDetail("language"); setAccountTab("profile"); return; }
     if (target === "logout") { void customerLogout(); return; }
     if (target === "privacy") {
       setAccountDetail("privacy");
@@ -1078,6 +1078,9 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
       {section === "client" && <section className={`workspace ${customer ? "account-workspace" : ""} ${accountDetail ? `account-detail-open account-detail-${accountDetail}` : ""}`}>
         <button className="back" onClick={() => {setSection("home");setNotice("");}}><ArrowIcon direction="left" /> На главную</button>
         {customer&&accountDetail&&<button className="account-detail-back" type="button" onClick={()=>setAccountDetail(null)}><ArrowIcon direction="left" /> К обзору кабинета</button>}
+        {customer&&accountDetail==="appearance"&&<section className="account-settings-detail"><span className="eyebrow">ОФОРМЛЕНИЕ</span><h2>Тема кабинета</h2><p className="muted">Выбери внешний вид личного кабинета.</p><div className="account-theme-options"><button type="button" className={theme==="dark"?"active":""} onClick={()=>setTheme("dark")}>Тёмная</button><button type="button" className={theme==="light"?"active":""} onClick={()=>setTheme("light")}>Светлая</button></div></section>}
+        {customer&&accountDetail==="language"&&<section className="account-settings-detail"><span className="eyebrow">ЯЗЫК</span><h2>Язык интерфейса</h2><p className="muted">Выбранный язык сохраняется для всех страниц.</p><label>Язык<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}>{(Object.keys(LOCALE_LABELS) as Locale[]).map(code=><option value={code} key={code}>{LOCALE_LABELS[code]}</option>)}</select></label></section>}
+        {customer&&accountDetail==="privacy"&&<section className="account-settings-detail account-privacy-detail"><span className="eyebrow">ДАННЫЕ И ПРИВАТНОСТЬ</span><h2>Ваши данные</h2><p className="muted">Профильные данные и переписка доступны только вашему аккаунту. Администратор видит статус активности, но не пароли и содержание личных сообщений.</p><button type="button" className="outline-btn" onClick={()=>setAccountDetail("security")}>Изменить пароль и почту</button></section>}
         {!customer&&<><div className="eyebrow">ЛИЧНЫЙ КАБИНЕТ / ПРОЕКТЫ</div><h1 className="workspace-title">Личный кабинет</h1></>}
         {customer&&<>
           {clientMenuOpen&&<button className="account-menu-backdrop" type="button" aria-label={t("closeMenu")} onClick={()=>setClientMenuOpen(false)}/>}

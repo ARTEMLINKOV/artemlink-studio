@@ -1014,7 +1014,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .topbar nav{display:flex;align-items:center;justify-content:center;gap:clamp(18px,2.7vw,34px);flex:1;min-width:0;white-space:nowrap}
 .topbar nav a{white-space:nowrap;font-size:13px;line-height:1.2}
 .top-actions{display:flex;align-items:center;gap:18px;flex:0 0 auto}
-.country-btn{border:0!important;background:transparent!important;border-radius:0!important;padding:8px 0!important;color:var(--muted-ink)!important;font-size:12px!important;white-space:nowrap}
+.country-btn{border:1px solid var(--line-soft)!important;background:var(--surface)!important;border-radius:10px!important;padding:8px 12px!important;color:var(--muted-ink)!important;font-size:12px!important;white-space:nowrap}
 .country-btn .ui-icon{width:13px;height:13px;margin-left:4px}
 .account-link{display:inline-flex;align-items:center;gap:7px;padding:8px 0;border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap}
 .account-link .ui-icon{width:17px;height:17px}
@@ -1596,15 +1596,15 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .customer-welcome,.customer-order,.customer-notification,.customer-version,.customer-profile-fields>div:first-child b,.customer-profile-fields label{color:var(--ink)!important}
 .customer-order p,.customer-order small,.customer-notification p,.customer-notification small{color:var(--muted-ink)!important}
 .account-menu-toggle,.account-menu-backdrop,.account-bottom-nav{display:none}
-.account-workspace{width:100%;max-width:none;margin:0;padding:22px max(24px,calc((100vw - 1300px)/2)) 36px}
+.account-workspace{position:relative;width:100%;max-width:none;margin:0;padding:22px 24px 36px 268px}
 .account-topbar{justify-content:flex-end}
 .account-topbar>.brand{display:none}
 .account-workspace>.back{display:none}
 .account-workspace>.workspace-title{margin:5px 0 7px;font-size:34px}
 .account-workspace>.eyebrow,.account-workspace>.workspace-title,.account-workspace>.distribution-page-lead,.account-workspace>.account-dashboard,.account-workspace>.account-sidebar,.account-workspace>.account-tabs,.account-workspace>.customer-profile-card,.account-workspace>.profile-crop-hint,.account-workspace>.rewards-panel,.account-workspace>.customer-security-card,.account-workspace>.direct-messenger,.account-workspace>.notification-inbox,.account-workspace>.customer-orders,.account-workspace>.presence-disclosure,.account-workspace>.new-order-title,.account-workspace>.form-layout,.account-workspace>.account-menu-backdrop,.account-workspace>.account-bottom-nav{
-  max-width:1020px;margin-left:calc(230px + max(24px,calc((100vw - 1300px)/2)));margin-right:auto
+  max-width:1020px;margin-left:0;margin-right:auto
 }
-.account-workspace>.account-sidebar{position:fixed;z-index:42;left:max(24px,calc((100vw - 1300px)/2));top:83px;bottom:22px;width:220px;max-width:none;margin:0;padding:17px 12px 12px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-soft);border-radius:13px;box-shadow:var(--shadow-soft)}
+.account-workspace>.account-sidebar{position:absolute;z-index:42;left:24px;top:22px;width:220px;height:calc(100% - 44px);max-width:none;margin:0;padding:17px 12px 12px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-soft);border-radius:13px;box-shadow:var(--shadow-soft)}
 .account-sidebar-title{display:flex;flex-direction:column;padding:7px 12px 20px;margin-bottom:8px;border-bottom:1px solid var(--line-soft);font-size:11px;font-weight:800;letter-spacing:.1em}
 .account-sidebar-title small{font-size:10px;font-weight:500;letter-spacing:.16em;color:var(--muted-ink)}
 .account-sidebar nav{display:grid;gap:8px;overflow:auto}
@@ -1642,7 +1642,6 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .account-workspace.account-detail-profile>.rewards-panel,
 .account-workspace.account-detail-awards>.rewards-panel,
 .account-workspace.account-detail-security>.customer-security-card,
-.account-workspace.account-detail-privacy>.customer-security-card,
 .account-workspace.account-detail-messages>.direct-messenger,
 .account-workspace.account-detail-notifications>.notification-inbox,
 .account-workspace.account-detail-orders>.stream-customer-orders,
@@ -1650,6 +1649,7 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .account-workspace.account-detail-orders>#customer-orders{display:block!important}
 .account-workspace.account-detail-profile>.rewards-panel,
 .account-workspace.account-detail-awards>.rewards-panel{display:block!important}
+.account-workspace.account-detail-open>.account-settings-detail{display:block!important}
 .account-avatar{width:112px;height:112px;flex:0 0 112px;display:grid;place-items:center;overflow:hidden;border:1px solid #6b706e;border-radius:50%;background:var(--surface-soft);color:var(--ink);font-size:38px;font-weight:700}
 .account-avatar img{width:100%;height:100%;object-fit:cover}
 .account-profile-copy{min-width:0}
@@ -1755,9 +1755,9 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .sv-theme-toggle{width:34px;display:grid;place-items:center;padding:0}
 .sv-theme-toggle svg{width:16px;height:16px}
 @media(max-width:1000px){
-  .account-workspace{padding-left:22px;padding-right:22px}
+  .account-workspace{padding-left:244px;padding-right:22px}
   .account-workspace>.eyebrow,.account-workspace>.workspace-title,.account-workspace>.distribution-page-lead,.account-workspace>.account-dashboard,.account-workspace>.account-tabs,.account-workspace>.customer-profile-card,.account-workspace>.profile-crop-hint,.account-workspace>.rewards-panel,.account-workspace>.customer-security-card,.account-workspace>.direct-messenger,.account-workspace>.notification-inbox,.account-workspace>.customer-orders,.account-workspace>.presence-disclosure,.account-workspace>.new-order-title,.account-workspace>.form-layout{
-    max-width:none;margin-left:244px;margin-right:0
+    max-width:none;margin-left:0;margin-right:0
   }
   .account-workspace>.account-sidebar{left:16px;width:210px}
   .account-dashboard-grid{gap:11px}
@@ -1793,6 +1793,10 @@ main{background:var(--page)!important;color:var(--ink)!important}
   .account-bottom-nav button{display:grid;justify-items:center;gap:3px;min-width:0;flex:1;padding:3px;border:0;border-radius:8px;background:transparent;color:var(--muted-ink);font-size:8px}
   .account-bottom-nav button.active{color:var(--accent-blue)}
   .account-bottom-nav .app-icon{width:19px;height:19px}
+  .account-settings-detail{width:100%;margin:0;padding:18px 14px}
+  .account-theme-options{display:grid;grid-template-columns:1fr 1fr}
+  .account-theme-options button{min-width:0;width:100%}
+  .account-settings-detail select{width:100%}
   .account-profile-hero{grid-template-columns:1fr;gap:14px;min-height:260px;padding:20px 16px 16px}
   .account-profile-identity{gap:12px;align-items:flex-start}
   .account-avatar{width:76px;height:76px;flex-basis:76px;font-size:28px}
@@ -1848,14 +1852,21 @@ main{background:var(--page)!important;color:var(--ink)!important}
 .reward-count img{border-radius:0}
 .profile-trophy img{width:24px;height:24px}
 
-/* Square interface controls: inputs and buttons are intentionally strict, not pill-shaped. */
-button,input,select,textarea,
-.primary-btn,.outline-btn,.text-link,.account-link,.country-btn,.theme-header,.notification-bell,
-.locale-switch select,.account-nav-group button,.account-signout,.account-bottom-nav button,
-.account-card-head button,.account-edit-profile,.account-support-banner,.account-detail-back,
-.stream-payment-controls select,.stream-payment-controls .theme-toggle,.sv-theme-toggle,
-.service-card,.sample-card,.modal,.support-widget,.customer-auth-card,.customer-security-card,
-.customer-profile-card,.rewards-panel,.customer-order,.customer-notification,.orders-panel,
-.account-card,.account-profile-hero,.account-sidebar,.account-next-reward,.account-status{
-  border-radius:0!important
+/* Consistent rounded controls across the interface. */
+button,input,select,textarea,.primary-btn,.outline-btn,.text-link,.account-link,.country-btn,
+.theme-header,.notification-bell,.locale-switch select,.account-nav-group button,.account-signout,
+.account-bottom-nav button,.account-card-head button,.account-edit-profile,.account-support-banner,
+.account-detail-back,.stream-payment-controls select,.stream-payment-controls .theme-toggle,.sv-theme-toggle,
+.sv-play,.service-card,.sample-card,.modal,.support-widget,.customer-auth-card,.customer-security-card,
+.customer-profile-card,.rewards-panel,.customer-order,.customer-notification,.orders-panel,.account-card,
+.account-profile-hero,.account-sidebar,.account-next-reward{
+  border-radius:10px!important
 }
+.account-status,.reward-count,.profile-trophy{border-radius:999px!important}
+.account-settings-detail{display:none;max-width:1020px;margin:0 0 20px;padding:24px;border:1px solid var(--line-soft);border-radius:10px;background:var(--surface)}
+.account-settings-detail h2{margin:8px 0;font-size:24px}
+.account-settings-detail label{display:grid;gap:8px;margin-top:16px;font-size:11px;color:var(--muted-ink)}
+.account-settings-detail select{height:42px;padding:0 12px;border:1px solid var(--line-soft);background:var(--surface-soft);color:var(--ink)}
+.account-theme-options{display:flex;gap:10px;margin-top:18px}
+.account-theme-options button{min-width:120px;padding:12px;border:1px solid var(--line-soft);background:var(--surface-soft);color:var(--ink)}
+.account-theme-options button.active{border-color:var(--accent-blue);background:var(--accent-blue);color:#111615}
