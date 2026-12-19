@@ -849,7 +849,7 @@ export async function getCustomerSocialData(customerId:string, search='') {
          WHEN EXISTS(SELECT 1 FROM customer_friendships f WHERE f.status='pending' AND f.requester_id=c.id AND f.recipient_id=?) THEN 'incoming' ELSE 'none' END AS friendStatus
     FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
     WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) AND NOT EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))
-    ORDER BY c.name LIMIT 50`,[Date.now()-90_000,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`,customerId,customerId]);
+    ORDER BY c.name LIMIT 50`,[Date.now()-90_000,customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`,customerId,customerId]);
   const showPresence=one<any>(db,'SELECT show_presence AS visible FROM customer_social_settings WHERE customer_id=?',[customerId])?.visible!==0;
   const blocks=many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,b.created_at AS createdAt FROM customer_blocks b JOIN customers c ON c.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200`,[customerId]);
   return {friends,incoming,outgoing,people,blocks,showPresence};
