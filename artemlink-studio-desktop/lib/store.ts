@@ -797,7 +797,8 @@ export async function getPublicCustomerProfile(customerId:string, viewerId?:stri
   }
   const rewards=many<any>(db,'SELECT award_id AS id,title,rarity,points,icon FROM owner_awards WHERE customer_id=? AND revoked_at IS NULL ORDER BY granted_at DESC',[customerId]);
   const achieved=many<any>(db,'SELECT achievement_id AS id,points,created_at AS createdAt FROM achievement_claims WHERE customer_id=?',[customerId]);
-  return {...profile,online,lastSeen:showPresence?presence?.lastSeen||null:null,showPresence,blockedByMe,blockedByThem,friendStatus,submitted,ratings,chatMessages,points,rewards,achieved};
+  const presenceVisible=showPresence&&!blockedByMe&&!blockedByThem;
+  return {...profile,online:presenceVisible&&online,lastSeen:presenceVisible?presence?.lastSeen||null:null,showPresence:presenceVisible,blockedByMe,blockedByThem,friendStatus,submitted,ratings,chatMessages,points,rewards,achieved};
 }
 export async function listDirectConversations(customerId:string, search='') {
   const db=await getDb();
