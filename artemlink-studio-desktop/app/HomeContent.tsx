@@ -1233,13 +1233,44 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
 
       {contractOpen && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={()=>setContractOpen(false)}><CloseIcon /></button><div className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</div><h2>УСЛОВИЯ ЗАКАЗА</h2><p>Это пока не готовый к подписанию юридический документ. После выбора применимого права подготовим отдельный договор между двумя физическими лицами.</p><div className="contract-preview"><b>Заказчик:</b> {name}<br/><b>Исполнитель:</b> Артём (ФИО и данные будут добавлены)<br/><b>Страна заказчика:</b> {country}<br/><b>Услуга:</b> {service}<br/><b>Проект:</b> {track}<br/><b>Описание:</b> {brief || "Не указано"}<br/><b>Цена и срок:</b> согласуются отдельно до заключения договора.</div><label className="check"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Я понимаю, что это предварительный просмотр, а не подписание договора.</label><button className="primary-btn" disabled={!accepted} onClick={()=>{setContractOpen(false);setNotice("Данные сохранены только в демонстрации. Подписание будет включено после реализации юридического модуля.");}}>Подтвердить ознакомление</button></div></div>}
 
-      {publicProfile&&<div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}><section className="modal public-profile-modal"><button className="modal-close" onClick={()=>setPublicProfile(null)}>×</button><div className="public-profile-head">{publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}<div><span className="eyebrow">{t('publicProfile')}</span><h2>{publicProfile.name}</h2><small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?'В сети':presenceLabel(publicProfile)}</small></div></div>{publicProfile.bio&&<p>{publicProfile.bio}</p>}<div className="public-profile-stats"><div><b>{publicProfile.points||0}</b><span>SP</span></div><div><b>{publicProfile.submitted||0}</b><span>Треки</span></div><div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div><div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div></div>{publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}>🏆 {reward.title}</span>)}</div>}
-        {customer&&customer.id!==publicProfile.id&&<div className="public-profile-social-actions">{publicProfile.blockedByThem?<p className="muted">Этот пользователь ограничил взаимодействие с тобой.</>:publicProfile.blockedByMe?<button className="outline-btn" onClick={()=>doSocialAction('unblock',publicProfile.id)}>Разблокировать</button>:<>
-          <button className="outline-btn" disabled={publicProfile.friendStatus==='outgoing'} onClick={()=>doSocialAction(publicProfile.friendStatus==='friends'?'remove_friend':publicProfile.friendStatus==='incoming'?'accept_request':'friend_request',publicProfile.id)}>{publicProfile.friendStatus==='friends'?'Удалить из друзей':publicProfile.friendStatus==='incoming'?'Принять заявку':publicProfile.friendStatus==='outgoing'?'Заявка отправлена':'Добавить в друзья'}</button>
-          <button className="outline-btn" onClick={()=>doSocialAction('block',publicProfile.id)}>Заблокировать</button>
-          <button className="primary-btn" onClick={()=>{setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);setPublicProfile(null);}}>{t('sendMessage')}</button>
-        </>}</div>}
-      </section></div>}
+      {publicProfile && (
+        <div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setPublicProfile(null);}}>
+          <section className="modal public-profile-modal">
+            <button className="modal-close" onClick={()=>setPublicProfile(null)}>×</button>
+            <div className="public-profile-head">
+              {publicProfile.avatarUrl?<img src={publicProfile.avatarUrl} alt=""/>:<span>{publicProfile.name?.slice(0,1)}</span>}
+              <div>
+                <span className="eyebrow">{t('publicProfile')}</span>
+                <h2>{publicProfile.name}</h2>
+                <small className={publicProfile.online?'is-online':'is-offline'}>{publicProfile.online?'В сети':presenceLabel(publicProfile)}</small>
+              </div>
+            </div>
+            {publicProfile.bio&&<p>{publicProfile.bio}</p>}
+            <div className="public-profile-stats">
+              <div><b>{publicProfile.points||0}</b><span>SP</span></div>
+              <div><b>{publicProfile.submitted||0}</b><span>Треки</span></div>
+              <div><b>{publicProfile.ratings||0}</b><span>Оценки</span></div>
+              <div><b>{publicProfile.chatMessages||0}</b><span>Сообщения</span></div>
+            </div>
+            {publicProfile.rewards?.length>0&&<div className="public-profile-rewards">{publicProfile.rewards.map((reward:any)=><span className={`profile-trophy rarity-${reward.rarity}`} key={reward.id}>🏆 {reward.title}</span>)}</div>}
+            {customer&&customer.id!==publicProfile.id&&(
+              <div className="public-profile-social-actions">
+                {publicProfile.blockedByThem ? (
+                  <p className="muted">Этот пользователь ограничил взаимодействие с тобой.</p>
+                ) : publicProfile.blockedByMe ? (
+                  <button className="outline-btn" onClick={()=>doSocialAction('unblock',publicProfile.id)}>Разблокировать</button>
+                ) : (
+                  <>
+                    <button className="outline-btn" disabled={publicProfile.friendStatus==='outgoing'} onClick={()=>doSocialAction(publicProfile.friendStatus==='friends'?'remove_friend':publicProfile.friendStatus==='incoming'?'accept_request':'friend_request',publicProfile.id)}>{publicProfile.friendStatus==='friends'?'Удалить из друзей':publicProfile.friendStatus==='incoming'?'Принять заявку':publicProfile.friendStatus==='outgoing'?'Заявка отправлена':'Добавить в друзья'}</button>
+                    <button className="outline-btn" onClick={()=>doSocialAction('block',publicProfile.id)}>Заблокировать</button>
+                    <button className="primary-btn" onClick={()=>{setAccountTab('messages');setSection('client');void loadDirectConversations();setActiveConversation(publicProfile.id);void openDirectConversation(publicProfile.id);setPublicProfile(null);}}>{t('sendMessage')}</button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       {profileCropUrl&&<div className="modal-backdrop avatar-crop-backdrop" onClick={event=>{if(event.target===event.currentTarget)closeAvatarCrop();}}><section className="modal avatar-crop-modal"><button className="modal-close" onClick={closeAvatarCrop} aria-label="Закрыть">×</button><span className="eyebrow">ПРОФИЛЬ / АВАТАР</span><h2>Кадрирование</h2><p>Перетащи изображение, чтобы выбрать область. Увеличь его, если нужно.</p><canvas ref={cropCanvasRef} width={280} height={280} className="avatar-crop-canvas" onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);cropDragRef.current={x:event.clientX,y:event.clientY,offsetX:profileCropOffset.x,offsetY:profileCropOffset.y};}} onPointerMove={event=>{const drag=cropDragRef.current;if(drag)setProfileCropOffset({x:Math.max(-250,Math.min(250,drag.offsetX+event.clientX-drag.x)),y:Math.max(-250,Math.min(250,drag.offsetY+event.clientY-drag.y))});}} onPointerUp={()=>{cropDragRef.current=null;}} onPointerCancel={()=>{cropDragRef.current=null;}} aria-label="Область кадрирования аватара"/><label className="avatar-crop-zoom">МАСШТАБ<input type="range" min="1" max="3" step=".01" value={profileCropZoom} onChange={event=>setProfileCropZoom(Number(event.target.value))}/></label><div className="customer-profile-actions"><button className="outline-btn" onClick={closeAvatarCrop}>Отмена</button><button className="primary-btn" disabled={profileBusy} onClick={applyAvatarCrop}>{profileBusy?'Сохраняем…':'Кадрировать и сохранить'}</button></div></section></div>}
 
