@@ -252,6 +252,7 @@ const friendAsk=await request("/api/customer/social",{method:"POST",cookie:custo
 expectStatus(friendAsk,200,"Friend request");
 const friendAccept=await request("/api/customer/social",{method:"POST",cookie:secondCustomer.cookie,body:{action:"accept_request",targetId:customerIdA}});
 expectStatus(friendAccept,200,"Accept friend request");
+assert.equal(friendAccept.data.friends.some(person=>person.id===customerIdA),true,"Accepted friend appears in friend list");
 const dm=await request("/api/customer/messages",{method:"POST",cookie:customerCookie,body:{recipientId:customerIdB,body:"Read receipt test"}});
 expectStatus(dm,200,"Direct message");
 const directConversations=await request("/api/customer/messages",{cookie:customerCookie});
@@ -261,6 +262,9 @@ assert.equal(directConversations.data.conversations.some(person=>person.id===cus
 const readDm=await request(`/api/customer/messages?with=${encodeURIComponent(customerIdA)}`,{cookie:secondCustomer.cookie});
 expectStatus(readDm,200,"Read direct message");
 assert.ok(readDm.data.messages.at(-1).readAt,"Message read timestamp");
+const senderReceipt=await request(`/api/customer/messages?with=${encodeURIComponent(customerIdB)}`,{cookie:customerCookie});
+expectStatus(senderReceipt,200,"Sender sees read receipt");
+assert.ok(senderReceipt.data.messages.at(-1).readAt,"Sender sees read timestamp");
 const block=await request("/api/customer/social",{method:"POST",cookie:customerCookie,body:{action:"block",targetId:customerIdB}});
 expectStatus(block,200,"Block customer");
 const blockedDm=await request("/api/customer/messages",{method:"POST",cookie:secondCustomer.cookie,body:{recipientId:customerIdA,body:"Blocked message"}});
