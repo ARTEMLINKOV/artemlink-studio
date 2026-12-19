@@ -1097,7 +1097,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
           <button className="primary-btn" disabled={!customer} onClick={createOrder}>Отправить заявку <ArrowIcon /></button>
           {notice && <p className="notice">{notice}</p>}
         </div><aside className="summary"><span className="eyebrow">СНАЧАЛА ОБСУДИМ</span><h3>{service}</h3><p>Страна: {country} · Валюта: {currency}</p><div className="rule"/><p className="muted">Заявка ни к чему не обязывает. Сначала я посмотрю материалы, уточню детали и назову цену и срок. Работа начнётся только после твоего согласия.</p></aside></div>{orderChatId&&<div className="orders-panel project-chat"><div className="orders-title"><h2>ЧАТ ПРОЕКТА</h2><button className="outline-btn" onClick={()=>setOrderChatId("")}>Закрыть</button></div><div className="support-chat-log">{orderMessages.map(m=><div className={`chat-bubble ${m.senderRole}`} key={m.id}><b>{m.senderName}</b><p>{m.body}</p></div>)}</div><textarea value={orderReply} onChange={e=>setOrderReply(e.target.value)} placeholder="Вопросы по сведению, замечания к версии…"/><button className="primary-btn" onClick={sendOrderMessage}>Отправить</button></div>}
-          </div></>}
+          </>}
         </div>
       </section>}
 
