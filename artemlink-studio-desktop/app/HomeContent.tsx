@@ -387,7 +387,8 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
     void loadDirectConversations();return true;
   }
   function presenceLabel(person:any) {
-    if(person?.showPresence===false || person?.lastSeen==null)return 'Статус скрыт';
+    if(person?.showPresence===false || person?.showPresence===0)return 'Статус скрыт';
+    if(person?.lastSeen==null)return 'Не в сети';
     if(person?.online)return 'В сети';
     const minutes=Math.max(1,Math.floor((Date.now()-Number(person.lastSeen))/60000));
     return `Был(а) в сети ${minutes} мин. назад`;
@@ -1093,7 +1094,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
             {(socialData.friends||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span className={person.online?'is-online':'is-offline'}>{presenceLabel(person)}</span><button className="outline-btn" onClick={()=>{setAccountTab('messages');setActiveConversation(person.id);void openDirectConversation(person.id);}}>Написать</button><button className="outline-btn" onClick={()=>doSocialAction('remove_friend',person.id)}>Удалить</button></div>)}
             {(!socialData.friends||socialData.friends.length===0)&&<p className="muted">Пока нет друзей. Найди пользователей ниже или открой чей-нибудь профиль.</p>}
             <h3>Найти людей</h3>
-            {(socialData.people||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span className={person.online?'is-online':'is-offline'}>{presenceLabel(person)}</span><button className="outline-btn" onClick={()=>openPublicProfile(person.id)}>Профиль</button><button className="primary-btn" onClick={()=>doSocialAction('friend_request',person.id)}>Добавить</button></div>)}
+            {(socialData.people||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span className={person.online?'is-online':'is-offline'}>{presenceLabel(person)}</span><button className="outline-btn" onClick={()=>openPublicProfile(person.id)}>Профиль</button><button className="primary-btn" disabled={person.friendStatus==='friends'||person.friendStatus==='outgoing'} onClick={()=>doSocialAction(person.friendStatus==='incoming'?'accept_request':'friend_request',person.id)}>{person.friendStatus==='friends'?'Уже друзья':person.friendStatus==='outgoing'?'Заявка отправлена':person.friendStatus==='incoming'?'Принять заявку':'Добавить'}</button></div>)}
             <h3>Отправленные заявки · {socialData.outgoing?.length||0}</h3>
             {(socialData.outgoing||[]).map((person:any)=><div className="social-person-row" key={person.id}><b>{person.name}</b><span>Ожидает ответа</span><button className="outline-btn" onClick={()=>doSocialAction('decline_request',person.id)}>Отменить</button></div>)}
             <h3>Заблокированные</h3>
@@ -1109,7 +1110,7 @@ export default function HomeContent({initialSection='home'}:{initialSection?:'ho
               {directConversations.length===0&&<p className="muted">Диалогов пока нет.</p>}
             </aside>
             <section className="direct-thread">
-              {activeConversation?<><div className="direct-thread-log">{directMessages.map(message=><article className={message.senderId===customer.id?'mine':'theirs'} key={message.id}><span>{message.body}</span>{message.senderId===customer.id&&<small className="message-read-state">{message.readAt?'Прочитано':'Отправлено'}{message.readAt?' · '+new Date(message.readAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</small>}</article>)}</div><div className="direct-compose"><input value={directDraft} onChange={e=>setDirectDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')sendDirectMessage();}} placeholder="Сообщение…"/><button className="primary-btn" onClick={sendDirectMessage}>Отправить</button></div></>:<p className="muted">Выбери диалог слева или открой профиль пользователя.</p>}
+              {activeConversation?<><div className="direct-thread-log">{directMessages.map(message=><article className={message.senderId===customer.id?'mine':'theirs'} key={message.id}><span>{message.body}</span>{message.senderId===customer.id&&<small className="message-read-state">{message.readAt?'Прочитано':'Отправлено'}{message.readAt?' · '+new Date(message.readAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</small>}</article>)}</div>{directConversations.some(c=>c.id===activeConversation&&c.isBlocked)?<p className="notice">Переписка недоступна: один из пользователей заблокировал другого.</p>:<div className="direct-compose"><input value={directDraft} onChange={e=>setDirectDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')sendDirectMessage();}} placeholder="Сообщение…"/><button className="primary-btn" onClick={sendDirectMessage}>Отправить</button></div>}</>:<p className="muted">Выбери диалог слева или открой профиль пользователя.</p>}
             </section>
           </div>}
           {accountTab==='notifications'&&<div className="orders-panel notification-inbox" id="account-notifications">
