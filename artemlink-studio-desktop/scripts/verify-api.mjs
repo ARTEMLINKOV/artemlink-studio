@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 
 const base = process.env.ARTEMLINK_TEST_BASE_URL;
 if (!base) throw new Error("ARTEMLINK_TEST_BASE_URL is required.");
@@ -108,6 +109,56 @@ expectStatus(socialSave, 200, "Save social links");
 const socialPublic = await request("/api/socials");
 expectStatus(socialPublic, 200, "Read public social links");
 assert.equal(socialPublic.data.links.length, 1);
+
+// Exercise the real YooMoney HTTP notification format against the packaged API.
+const priorityCreate = await request("/api/stream/priority-payments", {
+  method: "POST",
+  body: {
+    provider: "yoomoney",
+    customerName: "Payment Test",
+    contact: "payment@example.test",
+    trackTitle: "Webhook integration test",
+    artist: "ARTEMLINK"
+  }
+});
+expectStatus(priorityCreate, 201, "Create YooMoney priority payment");
+const priorityPayment = priorityCreate.data.payment;
+assert.ok(priorityPayment?.id && priorityPayment?.token && priorityPayment?.label);
+const notificationSecret = "local-yoomoney-smoke-test-secret";
+function signYooMoney(params) {
+  const canonical = Object.keys(params).sort()
+    .map(key => `${key}=${encodeURIComponent(params[key]).replace(/[!'()*]/g, ch => "%" + ch.charCodeAt(0).toString(16).toUpperCase())}`)
+    .join("&");
+  return crypto.createHmac("sha256", notificationSecret).update(canonical, "utf8").digest("hex");
+}
+const notification = {
+  notification_type: "p2p-incoming",
+  operation_id: "smoke-operation-20261219-001",
+  amount: priorityPayment.amount,
+  withdraw_amount: priorityPayment.amount,
+  currency: "643",
+  datetime: "2026-12-19T12:00:00Z",
+  sender: "41000000000",
+  codepro: "false",
+  label: priorityPayment.label,
+  unaccepted: "false",
+  test_notification: "false"
+};
+const invalidNotificationForm = new FormData();
+for (const [key, value] of Object.entries({ ...notification, sign: "0".repeat(64) })) invalidNotificationForm.append(key, value);
+const invalidNotification = await request("/api/stream/priority-payments/yoomoney", { method: "POST", form: invalidNotificationForm });
+expectStatus(invalidNotification, 403, "Reject invalid YooMoney signature");
+const validNotificationForm = new FormData();
+for (const [key, value] of Object.entries({ ...notification, sign: signYooMoney(notification) })) validNotificationForm.append(key, value);
+const validNotification = await request("/api/stream/priority-payments/yoomoney", { method: "POST", form: validNotificationForm });
+expectStatus(validNotification, 200, "Accept valid YooMoney notification");
+const paidPriority = await request(`/api/stream/priority-payments/${priorityPayment.id}?token=${encodeURIComponent(priorityPayment.token)}`);
+expectStatus(paidPriority, 200, "Read priority payment after webhook");
+assert.equal(paidPriority.data.payment.status, "Оплачен");
+const duplicateNotificationForm = new FormData();
+for (const [key, value] of Object.entries({ ...notification, sign: signYooMoney(notification) })) duplicateNotificationForm.append(key, value);
+const duplicateNotification = await request("/api/stream/priority-payments/yoomoney", { method: "POST", form: duplicateNotificationForm });
+expectStatus(duplicateNotification, 200, "Acknowledge duplicate YooMoney notification without double-processing");
 
 const wav = wavFixture();
 const customerRegister = await request("/api/customer/register", {
