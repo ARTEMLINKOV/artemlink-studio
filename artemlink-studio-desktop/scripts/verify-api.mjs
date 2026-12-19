@@ -155,7 +155,13 @@ const prepaymentChatSend = await request(`/api/orders/${orderId}/chat`, { method
 expectStatus(prepaymentChatSend, 403, "Customer chat is locked before payment");
 const prepaymentChatRead = await request(`/api/orders/${orderId}/chat`, { cookie: customerCookie });
 expectStatus(prepaymentChatRead, 403, "Customer cannot read project chat before payment");
-assert.equal(prepaymentChatRead.data.messages.length, 1);
+const markPaid = await request(`/api/orders/${orderId}/payment`, { method: "PATCH", cookie: ownerCookie, body: { paymentStatus: "Оплачен" } });
+expectStatus(markPaid, 200, "Owner confirms order payment");
+const paidChatSend = await request(`/api/orders/${orderId}/chat`, { method: "POST", cookie: customerCookie, body: { body: "Payment confirmed. Starting the project." } });
+expectStatus(paidChatSend, 200, "Customer starts project chat after payment");
+const paidChatRead = await request(`/api/orders/${orderId}/chat`, { cookie: customerCookie });
+expectStatus(paidChatRead, 200, "Customer reads project chat after payment");
+assert.equal(paidChatRead.data.messages.length, 1);
 
 const uploadForm = audioForm({ uploadToken }, "files", "source.wav", wav);
 const upload = await request(`/api/orders/${orderId}/files`, { method: "POST", cookie: customerCookie, form: uploadForm });
