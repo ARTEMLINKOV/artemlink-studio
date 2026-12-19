@@ -1799,3 +1799,49 @@ html,body{overflow-x:hidden}
 .account-home-row small{font-size:9px;color:var(--muted-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-home-row>i{max-width:90px;font-size:9px;font-style:normal;color:var(--muted-ink);text-align:right}
 @media(max-width:680px){.account-home-grid{grid-template-columns:1fr;gap:10px}.account-home-card{padding:15px}.account-home-card-head h2{font-size:13px}.account-home-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px}.account-home-row>i{max-width:72px;font-size:8px}}
+
+
+/* ARTEMLINK STUDIO — blue accent, rounded controls and centered account layout. */
+.studio-app{--accent-blue:#38a6f5;--accent-hover:#1689dc;--accent:#38a6f5}
+.studio-app button,.studio-app .primary-btn,.studio-app .outline-btn,.studio-app .country-btn,
+.studio-app .hero-stream-link,.studio-app .nav-stream-link,.studio-app .cta-text-link,
+.studio-app .home-live-float,.studio-app .stream-jump-button,.studio-app .stream-priority-btn,
+.studio-app .reward-claim,.studio-app .text-link{border-radius:999px!important}
+.studio-app button:focus-visible,.studio-app a:focus-visible{outline-color:var(--accent-blue)}
+.studio-app .primary-btn{background:var(--accent-blue);color:#071522}
+.studio-app .primary-btn:hover:not(:disabled){background:var(--accent-hover);color:#fff}
+.studio-app .hero-stream-link,.studio-app .cta-text-link,.studio-app .home-live-float,
+.studio-app .nav-stream-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:13px 19px;background:var(--accent-blue);color:#071522;border:1px solid var(--accent-blue);
+  font-size:11px;font-weight:800;letter-spacing:.02em;transition:background .18s ease,transform .18s ease}
+.studio-app .hero-stream-link:hover,.studio-app .cta-text-link:hover,.studio-app .home-live-float:hover,
+.studio-app .nav-stream-link:hover{background:var(--accent-hover);color:#fff;transform:translateY(-1px)}
+.studio-app .hero-art{background:transparent!important}
+.studio-app .hero-art:before,.studio-app .hero-art:after{display:none!important;content:none!important}
+.studio-app .hero-disc-position{background:transparent!important}
+.studio-app .account-workspace,.studio-app .account-layout,.studio-app .account-main-content{margin-left:auto;margin-right:auto}
+.studio-app .account-main-content{width:100%;max-width:var(--page-width)}
+.studio-app .account-overview{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:stretch;gap:16px}
+.studio-app .account-overview-copy{min-width:0}
+.studio-app .account-overview-side{display:grid;grid-template-rows:1fr 1fr;gap:10px;z-index:2}
+.studio-app .account-quick-balance,.studio-app .account-quick-achievements{display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0;padding:15px;border:1px solid var(--line-soft);border-radius:13px;background:var(--surface-soft)}
+.studio-app .account-quick-balance>span,.studio-app .account-quick-achievements>span{font-size:9px;letter-spacing:.12em;color:var(--muted-ink);font-weight:800}
+.studio-app .account-quick-balance strong{font-size:28px;letter-spacing:-.05em;color:var(--ink)}
+.studio-app .account-quick-balance strong small{font-size:12px;color:var(--accent-blue)}
+.studio-app .account-quick-balance button,.studio-app .account-quick-achievements button{width:max-content;padding:0;border:0;background:none;color:var(--accent-blue);font-size:10px;font-weight:700}
+.studio-app .account-quick-achievements>div{display:flex;align-items:center;gap:7px;min-height:24px}
+.studio-app .account-quick-achievements i{font-style:normal;color:var(--accent-blue);font-size:17px}
+.studio-app .account-quick-achievements small{font-size:9px;color:var(--muted-ink)}
+.studio-app .account-tabs{display:none!important}
+.studio-app .account-overview,.studio-app .customer-profile-card,.studio-app .rewards-panel,
+.studio-app .customer-orders,.studio-app .orders-panel,.studio-app .customer-security-card,
+.studio-app .direct-messenger{margin-left:auto;margin-right:auto}
+.studio-app .studio-sidebar-nav button.active{background:var(--surface-soft);color:var(--ink)}
+.studio-app .studio-sidebar-nav button.active>span{color:var(--accent-blue)}
+@media(max-width:680px){
+ .studio-app .account-overview{grid-template-columns:1fr}
+ .studio-app .account-overview-side{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+ .studio-app .account-quick-balance,.studio-app .account-quick-achievements{padding:12px}
+ .studio-app .account-quick-balance strong{font-size:23px}
+ .studio-app .hero-stream-link,.studio-app .cta-text-link{min-height:44px}
+}
