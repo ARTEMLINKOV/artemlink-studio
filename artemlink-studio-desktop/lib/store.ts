@@ -801,15 +801,16 @@ export async function getPublicCustomerProfile(customerId:string, viewerId?:stri
 }
 export async function listDirectConversations(customerId:string, search='') {
   const db=await getDb();
+  const blocked="EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?))";
   return many<any>(db,`SELECT c.id,c.name,CASE WHEN c.avatar_path IS NOT NULL THEN '/api/customer/avatar/'||c.id ELSE NULL END AS avatarUrl,
-    (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastBody,
-    (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastAt,
-    (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) AS unread,
+    CASE WHEN ${blocked} THEN NULL ELSE (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) END AS lastBody,
+    CASE WHEN ${blocked} THEN NULL ELSE (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) END AS lastAt,
+    CASE WHEN ${blocked} THEN 0 ELSE (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) END AS unread,
     p.last_seen AS lastSeen,COALESCE(ss.show_presence,1) AS showPresence,CASE WHEN COALESCE(ss.show_presence,1)=1 AND p.last_seen>=? THEN 1 ELSE 0 END AS online,
-    CASE WHEN EXISTS(SELECT 1 FROM customer_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.id) OR (b.blocker_id=c.id AND b.blocked_id=?)) THEN 1 ELSE 0 END AS isBlocked
+    CASE WHEN ${blocked} THEN 1 ELSE 0 END AS isBlocked
     FROM customers c LEFT JOIN customer_presence p ON p.customer_id=c.id LEFT JOIN customer_social_settings ss ON ss.customer_id=c.id
     WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name LIMIT 100`,
-    [customerId,customerId,customerId,customerId,customerId,Date.now()-90_000,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
+    [customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,customerId,Date.now()-90_000,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
 }
 export async function listDirectMessages(customerId:string,otherId:string) {
   const db=await getDb();
