@@ -790,7 +790,7 @@ export async function listDirectConversations(customerId:string, search='') {
     (SELECT body FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastBody,
     (SELECT created_at FROM direct_messages d WHERE (d.sender_id=c.id AND d.recipient_id=? ) OR (d.sender_id=? AND d.recipient_id=c.id) ORDER BY created_at DESC LIMIT 1) AS lastAt,
     (SELECT COUNT(*) FROM direct_messages d WHERE d.sender_id=c.id AND d.recipient_id=? AND d.read_at IS NULL) AS unread
-    FROM customers c WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name`,[customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
+    FROM customers c WHERE c.id<>? AND (c.name LIKE ? OR c.email LIKE ?) GROUP BY c.id ORDER BY COALESCE(lastAt,'') DESC,c.name LIMIT 100`,[customerId,customerId,customerId,customerId,customerId,`%${search.slice(0,80)}%`,`%${search.slice(0,80)}%`]);
   return rows;
 }
 export async function listDirectMessages(customerId:string,otherId:string) {
